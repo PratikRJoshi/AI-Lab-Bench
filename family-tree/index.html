@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="mr" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>कौटुंबिक वृक्ष (Family Tree) — Saved & Smooth</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        :root {
+            /* HIGH CONTRAST (Light Mode) */
+            --bg-color: #f8fafc;
+            --primary-color: #0f172a;
+            --accent-color: #1d4ed8;
+            --border-color: #0f172a; 
+            --card-bg: #ffffff;
+            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            
+            --focus-color: #15803d;      /* Forest Green */
+            --parent-color: #4b0082;     /* Indigo-Purple */
+            --spouse-color: #b91c1c;     /* Scarlet Crimson */
+            --sibling-color: #1d4ed8;    /* Sapphire Blue */
+            --child-color: #b45309;      /* Dark Amber Orange */
+            --unknown-color: #475569;    
+            --text-color: #0f172a;
+            --sublabel-color: #1e293b;
+            --line-color: #000000;       
+            --text-on-node: #ffffff;     
+        }
+
+        [data-theme="dark"] {
+            /* Contrast Adjusted Colors (Dark Theme) */
+            --bg-color: #020617;
+            --primary-color: #f8fafc;
+            --accent-color: #3b82f6;
+            --border-color: #cbd5e1;
+            --card-bg: #0f172a;
+            
+            --focus-color: #10b981;      
+            --parent-color: #c084fc;     
+            --spouse-color: #f43f5e;     
+            --sibling-color: #38bdf8;    
+            --child-color: #fbbf24;      
+            --unknown-color: #94a3b8;
+            --text-color: #f8fafc;
+            --sublabel-color: #cbd5e1;
+            --line-color: #94a3b8;
+            --text-on-node: #090d16;     
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            overflow-x: hidden;
+            transition: background-color 0.2s, color 0.2s;
+        }
+
+        h1 { margin: 0 0 5px 0; color: var(--primary-color); font-size: 28px; }
+        .view-info { font-style: italic; color: var(--sublabel-color); margin-bottom: 10px; font-size: 14px; }
+        
+        .controls { display: flex; gap: 10px; margin-bottom: 20px; z-index: 10; flex-wrap: wrap; justify-content: center; align-items: center; }
+        #search-input { padding: 8px 12px; border: 3px solid var(--border-color); border-radius: 4px; font-size: 14px; width: 220px; background-color: var(--card-bg); color: var(--text-color); font-weight: bold; }
+        
+        button { padding: 8px 16px; border: none; border-radius: 4px; background-color: var(--accent-color); color: white; cursor: pointer; font-weight: bold; transition: background-color 0.2s; }
+        button:hover { filter: brightness(0.85); }
+
+        .theme-toggle-btn {
+            background-color: var(--primary-color);
+            color: var(--bg-color);
+            border: 3px solid var(--border-color);
+        }
+
+        .main-container { display: flex; gap: 20px; width: 100%; max-width: 1400px; height: 75vh; }
+        
+        #graph-container {
+            flex: 2;
+            border: 3px solid var(--border-color);
+            border-radius: 8px;
+            background-color: var(--card-bg);
+            position: relative;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .sidebar {
+            flex: 1;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            height: 100%;
+        }
+
+        .panel {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            border: 3px solid var(--border-color);
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .panel h3 { margin-top: 0; margin-bottom: 10px; color: var(--primary-color); border-bottom: 3px solid var(--border-color); padding-bottom: 5px; }
+
+        .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+        .form-group label { font-size: 12px; font-weight: bold; color: var(--primary-color); }
+        .form-group input, .form-group select { padding: 8px; border: 2px solid var(--border-color); border-radius: 4px; font-size: 13px; background-color: var(--bg-color); color: var(--text-color); font-weight: bold; }
+
+        #text-rep-area {
+            width: 100%;
+            height: 200px;
+            font-family: monospace;
+            font-size: 12px;
+            border: 3px solid var(--border-color);
+            border-radius: 4px;
+            padding: 8px;
+            resize: none;
+            background: var(--bg-color);
+            color: var(--text-color);
+            box-sizing: border-box;
+            font-weight: bold;
+        }
+
+        svg { width: 100%; height: 100%; }
+        .node { cursor: pointer; transition: stroke 0.2s, r 0.2s, filter 0.2s; }
+        .node:hover { filter: brightness(0.85); }
+        
+        .node-active { stroke: var(--primary-color) !important; stroke-width: 5px !important; }
+        
+        /* Font and Wrapping Optimization Inside Circles */
+        .node-label { font-size: 10px; font-weight: 800; pointer-events: none; text-anchor: middle; fill: var(--text-on-node) !important; }
+        .node-sublabel { font-size: 8px; fill: var(--text-on-node) !important; pointer-events: none; text-anchor: middle; font-weight: 600; opacity: 0.9; }
+        
+        .link { stroke: var(--line-color); stroke-opacity: 0.9; stroke-width: 3.5px; fill: none; }
+        .link-label { font-size: 11px; fill: var(--primary-color); pointer-events: none; text-anchor: middle; font-weight: 800; }
+
+        .zoom-controls { position: absolute; bottom: 15px; right: 15px; display: flex; flex-direction: column; gap: 5px; z-index: 10; }
+        .zoom-btn { width: 35px; height: 35px; border-radius: 50%; background-color: var(--card-bg); color: var(--text-color); border: 3px solid var(--border-color); font-weight: bold; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
+
+        .legend { position: absolute; bottom: 15px; left: 15px; background: var(--card-bg); padding: 10px; border-radius: 6px; border: 3px solid var(--border-color); font-size: 11px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; color: var(--text-color); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); font-weight: bold; }
+        .legend-item { display: flex; align-items: center; gap: 8px; }
+        .legend-color { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--border-color); }
+
+        .save-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%; max-width: 1400px; margin: -8px 0 16px; }
+        #save-status { flex-basis: 100%; text-align: center; font-size: 13px; color: var(--sublabel-color); min-height: 1.5em; }
+        #save-status[data-state="error"] { color: var(--spouse-color); font-weight: bold; }
+        .sidebar { overflow-y: auto; }
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+    </style>
+</head>
+<body>
+
+    <h1>कौटुंबिक वृक्ष (Family Tree)</h1>
+    <div class="view-info" id="view-info">माहिती लोड होत आहे...</div>
+
+    <div class="controls">
+        <input type="text" id="search-input" placeholder="नाव शोधा (Search)..." onkeypress="handleKeyPress(event)">
+        <button onclick="searchPerson()">शोधा (Search)</button>
+        <button onclick="resetToInitial()">प्रारंभिक स्थिती (Home)</button>
+        <button onclick="toggleTheme()" class="theme-toggle-btn">🌗 गडद / फिकट (Dark / Light)</button>
+    </div>
+
+    <div class="save-controls">
+        <button type="button" onclick="saveTreeManually()">💾 जतन करा (Save)</button>
+        <button type="button" onclick="downloadSavedHtml()">⬇ HTML प्रत (Download saved HTML)</button>
+        <span id="save-status" role="status" aria-live="polite">Changes save automatically in this browser. Download HTML for a portable copy.</span>
+    </div>
+
+    <div class="main-container">
+        <div id="graph-container">
+            <svg id="canvas"></svg>
+            <div class="legend">
+                <div class="legend-item"><div class="legend-color" style="background: var(--focus-color)"></div><strong>निवडलेली व्यक्ती (Selected)</strong></div>
+                <div class="legend-item"><div class="legend-color" style="background: var(--parent-color)"></div>आई / वडील (Parents)</div>
+                <div class="legend-item"><div class="legend-color" style="background: var(--spouse-color)"></div>पती / पत्नी (Spouses)</div>
+                <div class="legend-item"><div class="legend-color" style="background: var(--sibling-color)"></div>भाऊ / बहीण (Siblings)</div>
+                <div class="legend-item"><div class="legend-color" style="background: var(--child-color)"></div>मुलगा / मुलगी (Children)</div>
+            </div>
+            <div class="zoom-controls">
+                <button class="zoom-btn" onclick="zoomIn()">+</button>
+                <button class="zoom-btn" onclick="zoomOut()">-</button>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="panel">
+                <h3>नवीन नातेवाईक जोडा (Add Node)</h3>
+                <div class="form-group">
+                    <label>निवडलेले नातेवाईक (Relative of):</label>
+                    <input type="text" id="add-target-name" readonly style="background:var(--bg-color); font-weight:bold;">
+                </div>
+                <div class="form-group">
+                    <label>मराठी नाव (Marathi Name):</label>
+                    <input type="text" id="add-mr-name" placeholder="उदा. सुधीर">
+                </div>
+                <div class="form-group">
+                    <label>इंग्रजी नाव (English Name):</label>
+                    <input type="text" id="add-en-name" placeholder="उदा. Sudhir">
+                </div>
+                <div class="form-group">
+                    <label>नाते संबंध (Relationship):</label>
+                    <select id="add-relationship">
+                        <option value="parent">आई / वडील (Parent)</option>
+                        <option value="spouse">पती / पत्नी (Spouse)</option>
+                        <option value="sibling">भाऊ / बहीण (Sibling)</option>
+                        <option value="child">मुलगा / मुलगी (Child)</option>
+                    </select>
+                </div>
+                <button onclick="addPerson()" style="width:100%; background-color:#16a34a;">जोडा (Add Person)</button>
+            </div>
+
+            <div class="panel" style="flex-grow: 1; display:flex; flex-direction:column;">
+                <h3>मजकूर रूपांतर (Text Representation)</h3>
+                <textarea id="text-rep-area" readonly></textarea>
+                <button onclick="generateTextRepresentation()" style="margin-top: 10px;">रूपांतर करा (Regenerate Text)</button>
+            </div>
+        </div>
+    </div>
+
+    <script id="family-data" type="application/json">
+{
+  "version": 1,
+  "savedAt": 0,
+  "activePerspectiveId": "madhuri",
+  "theme": "light",
+  "familyData": {
+    "ganpatrao": {
+      "id": "ganpatrao",
+      "mr": "गणपतराव",
+      "en": "Ganpatrao",
+      "parents": [],
+      "spouses": [
+        "saraswati"
+      ],
+      "siblings": [
+        "narayan"
+      ],
+      "children": [
+        "balkrishna",
+        "vinayak",
+        "digambar",
+        "vijay_ajoba",
+        "kokila",
+        "chhabi"
+      ]
+    },
+    "saraswati": {
+      "id": "saraswati",
+      "mr": "सरस्वती",
+      "en": "Saraswati",
+      "parents": [],
+      "spouses": [
+        "ganpatrao"
+      ],
+      "siblings": [],
+      "children": [
+        "balkrishna",
+        "vinayak",
+        "digambar",
+        "vijay_ajoba",
+        "kokila",
+        "chhabi"
+      ]
+    },
+    "narayan": {
+      "id": "narayan",
+      "mr": "नारायण टल्लू",
+      "en": "Narayan Tallu",
+      "parents": [],
+      "spouses": [
+        "radhabai"
+      ],
+      "siblings": [
+        "ganpatrao"
+      ],
+      "children": [
+        "vidyadhar",
+        "vinod",
+        "vijay_narayan",
+        "sudha"
+      ]
+    },
+    "radhabai": {
+      "id": "radhabai",
+      "mr": "राधाबाई",
+      "en": "Radhabai",
+      "parents": [],
+      "spouses": [
+        "narayan"
+      ],
+      "siblings": [],
+      "children": [
+        "vidyadhar",
+        "vinod",
+        "vijay_narayan",
+        "sudha"
+      ]
+    },
+    "vidyadhar": {
+      "id": "vidyadhar",
+      "mr": "विद्याधर",
+      "en": "Vidyadhar",
+      "parents": [
+        "narayan",
+        "radhabai"
+      ],
+      "spouses": [
+        "vidya"
+      ],
+      "siblings": [
+        "vinod",
+        "vijay_narayan",
+        "sudha"
+      ],
+      "children": [
+        "samir",
+        "suchita_d",
+        "sangeeta"
+      ]
+    },
+    "vidya": {
+      "id": "vidya",
+      "mr": "विद्या",
+      "en": "Vidya",
+      "parents": [],
+      "spouses": [
+        "vidyadhar"
+      ],
+      "siblings": [],
+      "children": [
+        "samir",
+        "suchita_d",
+        "sangeeta"
+      ]
+    },
+    "samir": {
+      "id": "samir",
+      "mr": "समीर",
+      "en": "Samir",
+      "parents": [
+        "vidyadhar",
+        "vidya"
+      ],
+      "spouses": [
+        "shreya"
+      ],
+      "siblings": [
+        "suchita_d",
+        "sangeeta"
+      ],
+      "children": [
+        "vivek"
+      ]
+    },
+    "shreya": {
+      "id": "shreya",
+      "mr": "श्रेया",
+      "en": "Shreya",
+      "parents": [],
+      "spouses": [
+        "samir"
+      ],
+      "siblings": [],
+      "children": [
+        "vivek"
+      ]
+    },
+    "vivek": {
+      "id": "vivek",
+      "mr": "विवेक",
+      "en": "Vivek",
+      "parents": [
+        "samir",
+        "shreya"
+      ],
+      "spouses": [],
+      "siblings": [],
+      "children": []
+    },
+    "suchita_d": {
+      "id": "suchita_d",
+      "mr": "सुचिता",
+      "en": "Suchita",
+      "parents": [
+        "vidyadhar",
+        "vidya"
+      ],
+      "spouses": [],
+      "siblings": [
+        "samir",
+        "sangeeta"
+      ],
+      "children": []
+    },
+    "sangeeta": {
+      "id": "sangeeta",
+      "mr": "संगीता",
+      "en": "Sangeeta",
+      "parents": [
+        "vidyadhar",
+        "vidya"
+      ],
+      "spouses": [],
+      "siblings": [
+        "samir",
+        "suchita_d"
+      ],
+      "children": []
+    },
+    "vinod": {
+      "id": "vinod",
+      "mr": "विनोद",
+      "en": "Vinod",
+      "parents": [
+        "narayan",
+        "radhabai"
+      ],
+      "spouses": [
+        "vinod_w"
+      ],
+      "siblings": [
+        "vidyadhar",
+        "vijay_narayan",
+        "sudha"
+      ],
+      "children": []
+    },
+    "vinod_w": {
+      "id": "vinod_w",
+      "mr": "पत्नी (विनोद)",
+      "en": "Wife (Vinod)",
+      "parents": [],
+      "spouses": [
+        "vinod"
+      ],
+      "siblings": [],
+      "children": []
+    },
+    "vijay_narayan": {
+      "id": "vijay_narayan",
+      "mr": "विजय",
+      "en": "Vijay",
+      "parents": [
+        "narayan",
+        "radhabai"
+      ],
+      "spouses": [],
+      "siblings": [
+        "vidyadhar",
+        "vinod",
+        "sudha"
+      ],
+      "children": []
+    },
+    "sudha": {
+      "id": "sudha",
+      "mr": "सुधा",
+      "en": "Sudha",
+      "parents": [
+        "narayan",
+        "radhabai"
+      ],
+      "spouses": [],
+      "siblings": [
+        "vidyadhar",
+        "vinod",
+        "vijay_narayan"
+      ],
+      "children": []
+    },
+    "balkrishna": {
+      "id": "balkrishna",
+      "mr": "बालकृष्ण (अप्पा)",
+      "en": "Balkrishna (Appa)",
+      "parents": [
+        "ganpatrao",
+        "saraswati"
+      ],
+      "spouses": [
+        "pushpa"
+      ],
+      "siblings": [
+        "vinayak",
+        "digambar",
+        "vijay_ajoba",
+        "kokila",
+        "chhabi"
+      ],
+      "children": [
+        "anil",
+        "jayant",
+        "sunil",
+        "nilima",
+        "madhuri"
+      ]
+    },
+    "pushpa": {
+      "id": "pushpa",
+      "mr": "पुष्पा मथुरा (मथी)",
+      "en": "Pushpa Mathura",
+      "parents": [],
+      "spouses": [
+        "balkrishna"
+      ],
+      "siblings": [],
+      "children": [
+        "anil",
+        "jayant",
+        "sunil",
+        "nilima",
+        "madhuri"
+      ]
+    },
+    "madhuri": {
+      "id": "madhuri",
+      "mr": "माधुरी (आई)",
+      "en": "Madhuri (Aai)",
+      "parents": [
+        "balkrishna",
+        "pushpa"
+      ],
+      "spouses": [
+        "rajiv"
+      ],
+      "siblings": [
+        "anil",
+        "jayant",
+        "sunil",
+        "nilima"
+      ],
+      "children": [
+        "tanvi",
+        "pratik"
+      ]
+    },
+    "rajiv": {
+      "id": "rajiv",
+      "mr": "राजीव (बाबा)",
+      "en": "Rajiv (Baba)",
+      "parents": [],
+      "spouses": [
+        "madhuri"
+      ],
+      "siblings": [],
+      "children": [
+        "tanvi",
+        "pratik"
+      ]
+    },
+    "tanvi": {
+      "id": "tanvi",
+      "mr": "तन्वी",
+      "en": "Tanvi",
+      "parents": [
+        "rajiv",
+        "madhuri"
+      ],
+      "spouses": [],
+      "siblings": [
+        "pratik"
+      ],
+      "children": []
+    },
+    "pratik": {
+      "id": "pratik",
+      "mr": "प्रतिक",
+      "en": "Pratik",
+      "parents": [
+        "rajiv",
+        "madhuri"
+      ],
+      "spouses": [],
+      "siblings": [
+        "tanvi"
+      ],
+      "children": []
+    },
+    "sunil": {
+      "id": "sunil",
+      "mr": "सुनील (मामा)",
+      "en": "Sunil (Mama)",
+      "parents": [
+        "balkrishna",
+        "pushpa"
+      ],
+      "spouses": [
+        "aparna_s"
+      ],
+      "siblings": [
+        "anil",
+        "jayant",
+        "nilima",
+        "madhuri"
+      ],
+      "children": [
+        "komal"
+      ]
+    },
+    "aparna_s": {
+      "id": "aparna_s",
+      "mr": "अपर्णा (मामी)",
+      "en": "Aparna (Mami)",
+      "parents": [],
+      "spouses": [
+        "sunil"
+      ],
+      "siblings": [],
+      "children": [
+        "komal"
+      ]
+    },
+    "komal": {
+      "id": "komal",
+      "mr": "कोमल",
+      "en": "Komal",
+      "parents": [
+        "sunil",
+        "aparna_s"
+      ],
+      "spouses": [],
+      "siblings": [],
+      "children": []
+    },
+    "anil": {
+      "id": "anil",
+      "mr": "अनिल (मामा)",
+      "en": "Anil (Mama)",
+      "parents": [
+        "balkrishna",
+        "pushpa"
+      ],
+      "spouses": [
+        "suchita"
+      ],
+      "siblings": [
+        "jayant",
+        "sunil",
+        "nilima",
+        "madhuri"
+      ],
+      "children": [
+        "anubhav"
+      ]
+    },
+    "suchita": {
+      "id": "suchita",
+      "mr": "सुचिता (मामी)",
+      "en": "Suchita (Mami)",
+      "parents": [],
+      "spouses": [
+        "anil"
+      ],
+      "siblings": [],
+      "children": [
+        "anubhav"
+      ]
+    },
+    "anubhav": {
+      "id": "anubhav",
+      "mr": "अनुभव",
+      "en": "Anubhav",
+      "parents": [
+        "anil",
+        "suchita"
+      ],
+      "spouses": [],
+      "siblings": [],
+      "children": []
+    },
+    "jayant": {
+      "id": "jayant",
+      "mr": "जयंत / बाळ (मामा)",
+      "en": "Jayant / Baal",
+      "parents": [
+        "balkrishna",
+        "pushpa"
+      ],
+      "spouses": [
+        "thelma"
+      ],
+      "siblings": [
+        "anil",
+        "sunil",
+        "nilima",
+        "madhuri"
+      ],
+      "children": [
+        "luvika",
+        "saraswati_j"
+      ]
+    },
+    "thelma": {
+      "id": "thelma",
+      "mr": "थेलमा",
+      "en": "Thelma",
+      "parents": [],
+      "spouses": [
+        "jayant"
+      ],
+      "siblings": [],
+      "children": [
+        "luvika",
+        "saraswati_j"
+      ]
+    },
+    "luvika": {
+      "id": "luvika",
+      "mr": "लुविका",
+      "en": "Luvika",
+      "parents": [
+        "jayant",
+        "thelma"
+      ],
+      "spouses": [],
+      "siblings": [
+        "saraswati_j"
+      ],
+      "children": []
+    },
+    "saraswati_j": {
+      "id": "saraswati_j",
+      "mr": "सरस्वती (सई)",
+      "en": "Saraswati (Sai)",
+      "parents": [
+        "jayant",
+        "thelma"
+      ],
+      "spouses": [
+        "steph"
+      ],
+      "siblings": [
+        "luvika"
+      ],
+      "children": [
+        "lukas"
+      ]
+    },
+    "steph": {
+      "id": "steph",
+      "mr": "स्टेफ ले रॉक्स",
+      "en": "Steph le Roux",
+      "parents": [],
+      "spouses": [
+        "saraswati_j"
+      ],
+      "siblings": [],
+      "children": [
+        "lukas"
+      ]
+    },
+    "lukas": {
+      "id": "lukas",
+      "mr": "लुकास",
+      "en": "Lukas",
+      "parents": [
+        "steph",
+        "saraswati_j"
+      ],
+      "spouses": [],
+      "siblings": [],
+      "children": []
+    },
+    "nilima": {
+      "id": "nilima",
+      "mr": "निलिमा (मावशी)",
+      "en": "Nilima (Maavshi)",
+      "parents": [
+        "balkrishna",
+        "pushpa"
+      ],
+      "spouses": [
+        "mohan"
+      ],
+      "siblings": [
+        "anil",
+        "jayant",
+        "sunil",
+        "madhuri"
+      ],
+      "children": [
+        "parag",
+        "pallavi"
+      ]
+    },
+    "mohan": {
+      "id": "mohan",
+      "mr": "मोहन",
+      "en": "Mohan",
+      "parents": [],
+      "spouses": [
+        "nilima"
+      ],
+      "siblings": [],
+      "children": [
+        "parag",
+        "pallavi"
+      ]
+    },
+    "parag": {
+      "id": "parag",
+      "mr": "पराग",
+      "en": "Parag",
+      "parents": [
+        "mohan",
+        "nilima"
+      ],
+      "spouses": [],
+      "siblings": [
+        "pallavi"
+      ],
+      "children": []
+    },
+    "pallavi": {
+      "id": "pallavi",
+      "mr": "पल्लवी (सोनू ताई)",
+      "en": "Pallavi (Sonu Tai)",
+      "parents": [
+        "mohan",
+        "nilima"
+      ],
+      "spouses": [
+        "avdhut"
+      ],
+      "siblings": [
+        "parag"
+      ],
+      "children": [
+        "aakansha"
+      ]
+    },
+    "avdhut": {
+      "id": "avdhut",
+      "mr": "अवधूत",
+      "en": "Avdhut",
+      "parents": [],
+      "spouses": [
+        "pallavi"
+      ],
+      "siblings": [],
+      "children": [
+        "aakansha"
+      ]
+    },
+    "aakansha": {
+      "id": "aakansha",
+      "mr": "आकांक्षा",
+      "en": "Aakansha",
+      "parents": [
+        "avdhut",
+        "pallavi"
+      ],
+      "spouses": [],
+      "siblings": [
+        "parag"
+      ],
+      "children": []
+    },
+    "vinayak": {
+      "id": "vinayak",
+      "mr": "विनायक",
+      "en": "Vinayak",
+      "parents": [
+        "ganpatrao",
+        "saraswati"
+      ],
+      "spouses": [
+        "shobha"
+      ],
+      "siblings": [
+        "balkrishna",
+        "digambar",
+        "vijay_ajoba",
+        "kokila",
+        "chhabi"
+      ],
+      "children": [
+        "kalpana",
+        "shubhangi"
+      ]
+    },
+    "shobha": {
+      "id": "shobha",
+      "mr": "शोभा (मालती)",
+      "en": "Shobha (Malati)",
+      "parents": [],
+      "spouses": [
+        "vinayak"
+      ],
+      "siblings": [],
+      "children": [
+        "kalpana",
+        "shubhangi"
+      ]
+    },
+    "kalpana": {
+      "id": "kalpana",
+      "mr": "कल्पना (पिंगळे)",
+      "en": "Kalpana Pingle",
+      "parents": [
+        "vinayak",
+        "shobha"
+      ],
+      "spouses": [
+        "jayant_k"
+      ],
+      "siblings": [
+        "shubhangi"
+      ],
+      "children": [
+        "gouri",
+        "pooja"
+      ]
+    },
+    "jayant_k": {
+      "id": "jayant_k",
+      "mr": "जयंत",
+      "en": "Jayant",
+      "parents": [],
+      "spouses": [
+        "kalpana"
+      ],
+      "siblings": [],
+      "children": [
+        "gouri",
+        "pooja"
+      ]
+    },
+    "gouri": {
+      "id": "gouri",
+      "mr": "गौरी",
+      "en": "Gouri",
+      "parents": [
+        "jayant_k",
+        "kalpana"
+      ],
+      "spouses": [
+        "parag_s"
+      ],
+      "siblings": [
+        "pooja"
+      ],
+      "children": []
+    },
+    "parag_s": {
+      "id": "parag_s",
+      "mr": "पराग शास्त्री",
+      "en": "Parag Shastri",
+      "parents": [],
+      "spouses": [
+        "gouri"
+      ],
+      "siblings": [],
+      "children": []
+    },
+    "pooja": {
+      "id": "pooja",
+      "mr": "पूजा (पिंकी)",
+      "en": "Pooja (Pinki)",
+      "parents": [
+        "jayant_k",
+        "kalpana"
+      ],
+      "spouses": [
+        "shantanu"
+      ],
+      "siblings": [
+        "gouri"
+      ],
+      "children": []
+    },
+    "shantanu": {
+      "id": "shantanu",
+      "mr": "शंतनू रकटाटे",
+      "en": "Shantanu Raktate",
+      "parents": [],
+      "spouses": [
+        "pooja"
+      ],
+      "siblings": [],
+      "children": []
+    },
+    "shubhangi": {
+      "id": "shubhangi",
+      "mr": "शुभांगी (रेखडे)",
+      "en": "Shubhangi Rekhade",
+      "parents": [
+        "vinayak",
+        "shobha"
+      ],
+      "spouses": [
+        "pradeep"
+      ],
+      "siblings": [
+        "kalpana"
+      ],
+      "children": [
+        "nikita",
+        "renuka"
+      ]
+    },
+    "pradeep": {
+      "id": "pradeep",
+      "mr": "प्रदीप",
+      "en": "Pradeep",
+      "parents": [],
+      "spouses": [
+        "shubhangi"
+      ],
+      "siblings": [],
+      "children": [
+        "nikita",
+        "renuka"
+      ]
+    },
+    "nikita": {
+      "id": "nikita",
+      "mr": "निकिता",
+      "en": "Nikita",
+      "parents": [
+        "pradeep",
+        "shubhangi"
+      ],
+      "spouses": [
+        "nitin_u"
+      ],
+      "siblings": [
+        "renuka"
+      ],
+      "children": [
+        "samanvi",
+        "son_nikita"
+      ]
+    },
+    "nitin_u": {
+      "id": "nitin_u",
+      "mr": "नितीन उघाडे",
+      "en": "Nitin Ughade",
+      "parents": [],
+      "spouses": [
+        "nikita"
+      ],
+      "siblings": [],
+      "children": [
+        "samanvi",
+        "son_nikita"
+      ]
+    },
+    "samanvi": {
+      "id": "samanvi",
+      "mr": "समनवी",
+      "en": "Samanvi",
+      "parents": [
+        "nitin_u",
+        "nikita"
+      ],
+      "spouses": [],
+      "siblings": [
+        "son_nikita"
+      ],
+      "children": []
+    },
+    "son_nikita": {
+      "id": "son_nikita",
+      "mr": "मुलगा",
+      "en": "Son",
+      "parents": [
+        "nitin_u",
+        "nikita"
+      ],
+      "spouses": [],
+      "siblings": [
+        "samanvi"
+      ],
+      "children": []
+    },
+    "renuka": {
+      "id": "renuka",
+      "mr": "रेणुका",
+      "en": "Renuka",
+      "parents": [
+        "pradeep",
+        "shubhangi"
+      ],
+      "spouses": [
+        "aarzoo"
+      ],
+      "siblings": [
+        "nikita"
+      ],
+      "children": []
+    },
+    "aarzoo": {
+      "id": "aarzoo",
+      "mr": "आरजू जेमीन",
+      "en": "Arzoo Jemin",
+      "parents": [],
+      "spouses": [
+        "renuka"
+      ],
+      "siblings": [],
+      "children": []
+    },
+    "digambar": {
+      "id": "digambar",
+      "mr": "दिगंबर",
+      "en": "Digambar",
+      "parents": [
+        "ganpatrao",
+        "saraswati"
+      ],
+      "spouses": [
+        "manjusha"
+      ],
+      "siblings": [
+        "balkrishna",
+        "vinayak",
+        "vijay_ajoba",
+        "kokila",
+        "chhabi"
+      ],
+      "children": [
+        "ajay",
+        "sanjay",
+        "ajit"
+      ]
+    },
+    "manjusha": {
+      "id": "manjusha",
+      "mr": "मंजुषा",
+      "en": "Manjusha",
+      "parents": [],
+      "spouses": [
+        "digambar"
+      ],
+      "siblings": [],
+      "children": [
+        "ajay",
+        "sanjay",
+        "ajit"
+      ]
+    },
+    "ajay": {
+      "id": "ajay",
+      "mr": "अजय",
+      "en": "Ajay",
+      "parents": [
+        "digambar",
+        "manjusha"
+      ],
+      "spouses": [
+        "charushila"
+      ],
+      "siblings": [
+        "sanjay",
+        "ajit"
+      ],
+      "children": [
+        "apoorva"
+      ]
+    },
+    "charushila": {
+      "id": "charushila",
+      "mr": "चारू (चारुशीला)",
+      "en": "Charushila",
+      "parents": [],
+      "spouses": [
+        "ajay"
+      ],
+      "siblings": [],
+      "children": [
+        "apoorva"
+      ]
+    },
+    "apoorva": {
+      "id": "apoorva",
+      "mr": "अपूर्व",
+      "en": "Apoorva",
+      "parents": [
+        "ajay",
+        "charushila"
+      ],
+      "spouses": [
+        "apoorva_h"
+      ],
+      "siblings": [],
+      "children": []
+    },
+    "apoorva_h": {
+      "id": "apoorva_h",
+      "mr": "पती",
+      "en": "Husband",
+      "parents": [],
+      "spouses": [
+        "apoorva"
+      ],
+      "siblings": [],
+      "children": []
+    },
+    "sanjay": {
+      "id": "sanjay",
+      "mr": "संजय",
+      "en": "Sanjay",
+      "parents": [
+        "digambar",
+        "manjusha"
+      ],
+      "spouses": [
+        "sneha"
+      ],
+      "siblings": [
+        "ajay",
+        "ajit"
+      ],
+      "children": [
+        "swapnil"
+      ]
+    },
+    "sneha": {
+      "id": "sneha",
+      "mr": "स्नेहा",
+      "en": "Sneha",
+      "parents": [],
+      "spouses": [
+        "sanjay"
+      ],
+      "siblings": [],
+      "children": [
+        "swapnil"
+      ]
+    },
+    "swapnil": {
+      "id": "swapnil",
+      "mr": "स्वप्नील",
+      "en": "Swapnil",
+      "parents": [
+        "sanjay",
+        "sneha"
+      ],
+      "spouses": [],
+      "siblings": [],
+      "children": []
+    },
+    "ajit": {
+      "id": "ajit",
+      "mr": "अजित",
+      "en": "Ajit",
+      "parents": [
+        "digambar",
+        "manjusha"
+      ],
+      "spouses": [],
+      "siblings": [
+        "ajay",
+        "sanjay"
+      ],
+      "children": []
+    },
+    "vijay_ajoba": {
+      "id": "vijay_ajoba",
+      "mr": "विजय आजोबा",
+      "en": "Vijay Ajoba",
+      "parents": [
+        "ganpatrao",
+        "saraswati"
+      ],
+      "spouses": [],
+      "siblings": [
+        "balkrishna",
+        "vinayak",
+        "digambar",
+        "kokila",
+        "chhabi"
+      ],
+      "children": []
+    },
+    "kokila": {
+      "id": "kokila",
+      "mr": "कोकीळा",
+      "en": "Kokila",
+      "parents": [
+        "ganpatrao",
+        "saraswati"
+      ],
+      "spouses": [],
+      "siblings": [
+        "balkrishna",
+        "vinayak",
+        "digambar",
+        "vijay_ajoba",
+        "chhabi"
+      ],
+      "children": []
+    },
+    "chhabi": {
+      "id": "chhabi",
+      "mr": "छबी (अनुराधा)",
+      "en": "Chhabi (Anuradha)",
+      "parents": [
+        "ganpatrao",
+        "saraswati"
+      ],
+      "spouses": [
+        "krishnarao"
+      ],
+      "siblings": [
+        "balkrishna",
+        "vinayak",
+        "digambar",
+        "vijay_ajoba",
+        "kokila"
+      ],
+      "children": [
+        "archana",
+        "aarti",
+        "ashwini",
+        "aparna_c"
+      ]
+    },
+    "krishnarao": {
+      "id": "krishnarao",
+      "mr": "कृष्णराव दलाल",
+      "en": "Krishnarao Dalal",
+      "parents": [],
+      "spouses": [
+        "chhabi"
+      ],
+      "siblings": [],
+      "children": [
+        "archana",
+        "aarti",
+        "ashwini",
+        "aparna_c"
+      ]
+    },
+    "archana": {
+      "id": "archana",
+      "mr": "अर्चना",
+      "en": "Archana",
+      "parents": [
+        "krishnarao",
+        "chhabi"
+      ],
+      "spouses": [
+        "ravi"
+      ],
+      "siblings": [
+        "aarti",
+        "ashwini",
+        "aparna_c"
+      ],
+      "children": [
+        "rasika",
+        "akshay"
+      ]
+    },
+    "ravi": {
+      "id": "ravi",
+      "mr": "रवी",
+      "en": "Ravi",
+      "parents": [],
+      "spouses": [
+        "archana"
+      ],
+      "siblings": [],
+      "children": [
+        "rasika",
+        "akshay"
+      ]
+    },
+    "rasika": {
+      "id": "rasika",
+      "mr": "रसिका",
+      "en": "Rasika",
+      "parents": [
+        "ravi",
+        "archana"
+      ],
+      "spouses": [],
+      "siblings": [
+        "akshay"
+      ],
+      "children": []
+    },
+    "akshay": {
+      "id": "akshay",
+      "mr": "अक्षय",
+      "en": "Akshay",
+      "parents": [
+        "ravi",
+        "archana"
+      ],
+      "spouses": [],
+      "siblings": [
+        "rasika"
+      ],
+      "children": []
+    },
+    "aarti": {
+      "id": "aarti",
+      "mr": "आरती",
+      "en": "Aarti",
+      "parents": [
+        "krishnarao",
+        "chhabi"
+      ],
+      "spouses": [],
+      "siblings": [
+        "archana",
+        "ashwini",
+        "aparna_c"
+      ],
+      "children": []
+    },
+    "ashwini": {
+      "id": "ashwini",
+      "mr": "अश्विनी",
+      "en": "Ashwini",
+      "parents": [
+        "krishnarao",
+        "chhabi"
+      ],
+      "spouses": [
+        "archana",
+        "aarti",
+        "aparna_c"
+      ],
+      "children": []
+    },
+    "aparna_c": {
+      "id": "aparna_c",
+      "mr": "अपर्णा",
+      "en": "Aparna",
+      "parents": [
+        "krishnarao",
+        "chhabi"
+      ],
+      "spouses": [],
+      "siblings": [
+        "archana",
+        "aarti",
+        "ashwini"
+      ],
+      "children": []
+    },
+    "nitin_t": {
+      "id": "nitin_t",
+      "mr": "नितीन टोपरे",
+      "en": "Nitin Topre",
+      "parents": [],
+      "spouses": [
+        "anjali"
+      ],
+      "siblings": [],
+      "children": [
+        "arya",
+        "aarav"
+      ]
+    },
+    "anjali": {
+      "id": "anjali",
+      "mr": "अंजली",
+      "en": "Anjali",
+      "parents": [],
+      "spouses": [
+        "nitin_t"
+      ],
+      "siblings": [],
+      "children": [
+        "arya",
+        "aarav"
+      ]
+    },
+    "arya": {
+      "id": "arya",
+      "mr": "आर्या",
+      "en": "Arya",
+      "parents": [
+        "nitin_t",
+        "anjali"
+      ],
+      "spouses": [],
+      "siblings": [
+        "aarav"
+      ],
+      "children": []
+    },
+    "aarav": {
+      "id": "aarav",
+      "mr": "आरव",
+      "en": "Aarav",
+      "parents": [
+        "nitin_t",
+        "anjali"
+      ],
+      "spouses": [],
+      "siblings": [
+        "arya"
+      ],
+      "children": []
+    }
+  }
+}
+    </script>
+    <script id="tree-state">
+const STORAGE_KEY = 'family-tree-ganpatrao-narayan-v1';
+const RELATION_FIELDS = ['parents', 'spouses', 'siblings', 'children'];
+const embeddedState = JSON.parse(document.getElementById('family-data').textContent);
+let familyData;
+let activePerspectiveId;
+let lastSavedAt = 0;
+let unreadableSavedData = false;
+
+function normalizeFamilyData(data) {
+    if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.keys(data).length) {
+        throw new Error('The family tree is empty or invalid.');
+    }
+    const clean = Object.create(null);
+    for (const [id, person] of Object.entries(data)) {
+        if (['__proto__', 'constructor', 'prototype'].includes(id) || !person ||
+            person.id !== id || typeof person.mr !== 'string' || !person.mr.trim() ||
+            typeof person.en !== 'string' || !person.en.trim()) {
+            throw new Error('A person has invalid details.');
+        }
+        clean[id] = { id, mr: person.mr, en: person.en };
+        for (const field of RELATION_FIELDS) {
+            const values = person[field] ?? [];
+            if (!Array.isArray(values) || values.some(value => typeof value !== 'string')) {
+                throw new Error('A relationship list is invalid.');
+            }
+            clean[id][field] = [...new Set(values)];
+        }
+    }
+    for (const person of Object.values(clean)) {
+        for (const field of RELATION_FIELDS) {
+            if (person[field].some(id => !Object.hasOwn(clean, id))) {
+                throw new Error('A relationship refers to a missing person.');
+            }
+        }
+    }
+    return clean;
+}
+
+function validateSnapshot(snapshot) {
+    if (!snapshot || snapshot.version !== 1 || !Number.isFinite(snapshot.savedAt) || snapshot.savedAt < 0) {
+        throw new Error('The saved tree format is invalid.');
+    }
+    return { ...snapshot, familyData: normalizeFamilyData(snapshot.familyData) };
+}
+
+function setSaveStatus(message, isError = false) {
+    const status = document.getElementById('save-status');
+    status.textContent = message;
+    status.dataset.state = isError ? 'error' : 'saved';
+}
+
+function restoreSavedTree() {
+    let chosen = validateSnapshot(embeddedState);
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw !== null) {
+            const saved = validateSnapshot(JSON.parse(raw));
+            // A downloaded copy can be newer than this browser's older save.
+            if (saved.savedAt >= chosen.savedAt) chosen = saved;
+        }
+        if (chosen.savedAt) {
+            setSaveStatus('Saved family tree restored. Download HTML for a portable backup.');
+        }
+    } catch (error) {
+        if (error instanceof SyntaxError || !(error && ['SecurityError', 'NotAllowedError'].includes(error.name))) {
+            unreadableSavedData = true;
+            setSaveStatus('The browser save could not be read. The file’s tree is shown; automatic saving is paused. Use Save to replace that save, or download HTML.', true);
+        } else {
+            setSaveStatus('Browser saving is unavailable. Use Download saved HTML to keep your changes.', true);
+        }
+    }
+    familyData = chosen.familyData;
+    activePerspectiveId = Object.hasOwn(familyData, chosen.activePerspectiveId)
+        ? chosen.activePerspectiveId : (Object.hasOwn(familyData, 'madhuri') ? 'madhuri' : Object.keys(familyData)[0]);
+    lastSavedAt = chosen.savedAt;
+    document.documentElement.setAttribute('data-theme', chosen.theme === 'dark' ? 'dark' : 'light');
+}
+
+function createSnapshot() {
+    return {
+        version: 1,
+        savedAt: Math.max(Date.now(), lastSavedAt + 1),
+        activePerspectiveId,
+        theme: document.documentElement.getAttribute('data-theme'),
+        familyData
+    };
+}
+
+function saveFamilyTree() {
+    if (unreadableSavedData) return false;
+    try {
+        const snapshot = createSnapshot();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+        lastSavedAt = snapshot.savedAt;
+        const time = new Date(lastSavedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setSaveStatus(`Saved in this browser at ${time}. Download HTML for a portable backup.`);
+        return true;
+    } catch (error) {
+        setSaveStatus('Could not save in this browser. Use Download saved HTML to keep your changes.', true);
+        return false;
+    }
+}
+
+function saveTreeManually() {
+    if (unreadableSavedData) {
+        if (!confirm('The previous browser save could not be read. Replace it with the family tree currently shown?')) return;
+        unreadableSavedData = false;
+    }
+    saveFamilyTree();
+}
+
+function serializeSnapshot(snapshot) {
+    // Keep names containing HTML characters safely inside the JSON script.
+    return JSON.stringify(snapshot, null, 2).replace(/</g, '\\u003c');
+}
+
+function downloadSavedHtml() {
+    try {
+        const snapshot = createSnapshot();
+        const copy = document.documentElement.cloneNode(true);
+        copy.querySelector('#family-data').textContent = serializeSnapshot(snapshot);
+        copy.querySelector('#canvas').replaceChildren();
+        copy.querySelector('#text-rep-area').textContent = '';
+        copy.querySelector('#save-status').textContent = 'Family tree loaded from this saved HTML copy.';
+        for (const id of ['search-input', 'add-mr-name', 'add-en-name', 'add-target-name']) {
+            copy.querySelector('#' + id).setAttribute('value', '');
+        }
+        const blob = new Blob(['<!DOCTYPE html>\n', copy.outerHTML], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'family-tree-saved.html';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setSaveStatus('HTML download started. Keep that file to reopen or share the saved family tree.');
+    } catch (error) {
+        setSaveStatus('Could not create the HTML download. Use Save to keep a browser copy and try downloading again.', true);
+    }
+}
+
+restoreSavedTree();
+
+    </script>
+    <script id="tree-app">
+const width = window.innerWidth * 0.6;
+const height = window.innerHeight * 0.75;
+const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+const layoutNodes = new Map();
+let activeGraph = { nodes: [], links: [] };
+let hasRendered = false;
+const svg = d3.select('#canvas').attr('viewBox', [0, 0, width, height]);
+const linksGroup = svg.append('g').attr('class', 'links-layer');
+const nodesGroup = svg.append('g').attr('class', 'nodes-layer');
+const zoom = d3.zoom().scaleExtent([0.1, 3]).on('zoom', event => {
+    linksGroup.attr('transform', event.transform);
+    nodesGroup.attr('transform', event.transform);
+});
+svg.call(zoom).on('dblclick.zoom', null);
+
+// Solve the layout off screen, then animate to it instead of showing the initial physics burst.
+const simulation = d3.forceSimulation().stop()
+    .force('link', d3.forceLink().id(d => d.id).distance(160).strength(0.7))
+    .force('charge', d3.forceManyBody().strength(-600))
+    .force('center', d3.forceCenter(width / 2, height / 2))
+    .force('collision', d3.forceCollide().radius(85));
+
+function graphNode(id, relType) {
+    let node = layoutNodes.get(id);
+    if (!node) {
+        node = { ...familyData[id] };
+        layoutNodes.set(id, node);
+    }
+    node.relType = relType;
+    return node;
+}
+
+function buildPerspectiveGraph(centerId) {
+    const center = familyData[centerId];
+    const nodes = new Map([[centerId, graphNode(centerId, 'self')]]);
+    const links = [];
+    const groups = [
+        ['parents', 'parent', 'आई / वडील'], ['spouses', 'spouse', 'पती / पत्नी'],
+        ['siblings', 'sibling', 'भाऊ / बहीण'], ['children', 'child', 'मुलगा / मुलगी']
+    ];
+    for (const [field, relType, label] of groups) {
+        for (const id of center[field]) {
+            if (!familyData[id]) continue;
+            nodes.set(id, graphNode(id, relType));
+            links.push({ source: field === 'parents' ? id : centerId,
+                target: field === 'parents' ? centerId : id, relation: label });
+        }
+    }
+    return { nodes: [...nodes.values()], links };
+}
+
+function wrapText(selection, maxWidth) {
+    selection.each(function () {
+        const text = d3.select(this);
+        const words = text.text().split(/\s+/);
+        const y = text.attr('y');
+        let line = [];
+        let lineNumber = 0;
+        let span = text.text(null).append('tspan').attr('x', 0).attr('y', y).attr('dy', '0em');
+        for (const word of words) {
+            line.push(word);
+            span.text(line.join(' '));
+            if (line.length > 1 && span.node().getComputedTextLength() > maxWidth) {
+                line.pop();
+                span.text(line.join(' '));
+                line = [word];
+                span = text.append('tspan').attr('x', 0).attr('y', y)
+                    .attr('dy', (++lineNumber * 1.1) + 'em').text(word);
+            }
+        }
+    });
+}
+
+function getNodeFill(node) {
+    const variable = { self: 'focus', parent: 'parent', spouse: 'spouse', sibling: 'sibling', child: 'child' }[node.relType] || 'unknown';
+    return getComputedStyle(document.documentElement).getPropertyValue(`--${variable}-color`).trim();
+}
+
+function stopPerspectiveTransition() {
+    nodesGroup.selectAll('*').interrupt('perspective');
+    linksGroup.selectAll('*').interrupt('perspective');
+    for (const node of layoutNodes.values()) {
+        if (Number.isFinite(node.drawX)) {
+            node.x = node.drawX;
+            node.y = node.drawY;
+        }
+    }
+}
+
+function drawLink(selection) {
+    selection.select('line')
+        .attr('x1', d => d.source.drawX).attr('y1', d => d.source.drawY)
+        .attr('x2', d => d.target.drawX).attr('y2', d => d.target.drawY);
+    selection.select('text')
+        .attr('x', d => (d.source.drawX + d.target.drawX) / 2)
+        .attr('y', d => (d.source.drawY + d.target.drawY) / 2 - 5);
+}
+
+function update(focusId, { animate = true, persist = true, force = false } = {}) {
+    if (!familyData[focusId] || (hasRendered && focusId === activePerspectiveId && !force)) return;
+    stopPerspectiveTransition();
+    activePerspectiveId = focusId;
+    const focus = familyData[focusId];
+    document.getElementById('view-info').innerText = `सध्याची दृष्टी: ${focus.mr} (${focus.en}) आणि जवळचे नातेवाईक`;
+    document.getElementById('add-target-name').value = `${focus.mr} (${focus.en})`;
+    const anchor = layoutNodes.get(focusId);
+    const originX = anchor?.drawX ?? width / 2;
+    const originY = anchor?.drawY ?? height / 2;
+    const graph = buildPerspectiveGraph(focusId);
+    graph.nodes.forEach((node, index) => {
+        if (!Number.isFinite(node.x)) {
+            const angle = index * 2.399963;
+            node.x = originX + Math.cos(angle) * 150;
+            node.y = originY + Math.sin(angle) * 150;
+        }
+        node.drawX ??= node.x;
+        node.drawY ??= node.y;
+        node.vx = 0;
+        node.vy = 0;
+    });
+    // Clear old links before changing nodes; old endpoints may no longer be visible.
+    simulation.force('link').links([]);
+    simulation.nodes(graph.nodes);
+    simulation.force('link').links(graph.links);
+    simulation.alpha(1).alphaTarget(0).tick(220);
+    activeGraph = graph;
+    const duration = animate && hasRendered && !motionPreference.matches ? 950 : 0;
+    const transition = d3.transition('perspective').duration(duration).ease(d3.easeCubicInOut);
+
+    const node = nodesGroup.selectAll('.node-group').data(graph.nodes, d => d.id);
+    node.exit().style('pointer-events', 'none').transition(transition).style('opacity', 0).remove();
+    const entered = node.enter().append('g').attr('class', 'node-group').style('opacity', 0)
+        .attr('transform', d => `translate(${d.drawX},${d.drawY})`)
+        .on('click', (event, d) => { if (!event.defaultPrevented) update(d.id); })
+        .on('dblclick', (event, d) => {
+            d.fx = null;
+            d.fy = null;
+            update(activePerspectiveId, { force: true });
+        })
+        .call(d3.drag().clickDistance(4).subject((event, d) => ({ x: d.drawX, y: d.drawY }))
+            .on('start', dragstarted).on('drag', dragged).on('end', dragended));
+    entered.append('circle').attr('r', 58).attr('class', 'node')
+        .attr('stroke', 'var(--border-color)').attr('stroke-width', 2.5).attr('fill', getNodeFill);
+    entered.append('text').attr('class', 'node-label').attr('y', -14);
+    entered.append('text').attr('class', 'node-sublabel').attr('y', 10);
+    const allNodes = entered.merge(node).style('pointer-events', null);
+    allNodes.select('.node-label').text(d => d.mr).call(wrapText, 80);
+    allNodes.select('.node-sublabel').text(d => d.en).call(wrapText, 80);
+    allNodes.select('circle').interrupt('color').transition(transition).attr('fill', getNodeFill);
+    allNodes.transition(transition).style('opacity', 1).tween('position', function (d) {
+        const interpolateX = d3.interpolateNumber(d.drawX, d.x);
+        const interpolateY = d3.interpolateNumber(d.drawY, d.y);
+        return time => {
+            d.drawX = interpolateX(time);
+            d.drawY = interpolateY(time);
+            this.setAttribute('transform', `translate(${d.drawX},${d.drawY})`);
+        };
+    });
+
+    const linkKey = d => `${d.source.id || d.source}-${d.target.id || d.target}`;
+    const link = linksGroup.selectAll('.link-group').data(graph.links, linkKey);
+    link.exit().transition(transition).style('opacity', 0).tween('endpoints', function () {
+        const selection = d3.select(this);
+        return () => drawLink(selection);
+    }).remove();
+    const linkEnter = link.enter().append('g').attr('class', 'link-group').style('opacity', 0);
+    linkEnter.append('line').attr('class', 'link');
+    linkEnter.append('text').attr('class', 'link-label');
+    const allLinks = linkEnter.merge(link);
+    allLinks.select('text').text(d => d.relation);
+    drawLink(linkEnter);
+    allLinks.transition(transition).style('opacity', 1).tween('endpoints', function () {
+        const selection = d3.select(this);
+        return () => drawLink(selection);
+    });
+    hasRendered = true;
+    generateTextRepresentation();
+    if (persist) saveFamilyTree();
+}
+
+function addPerson() {
+    const mrName = document.getElementById('add-mr-name').value.trim();
+    const enName = document.getElementById('add-en-name').value.trim();
+    const rel = document.getElementById('add-relationship').value;
+    if (!mrName || !enName) {
+        alert('कृपया मराठी आणि इंग्रजी दोन्ही नावे टाका!');
+        return;
+    }
+    const focus = familyData[activePerspectiveId];
+    let newId;
+    do {
+        newId = enName.toLowerCase().replace(/[^a-z0-9]/g, '_') + '_' + Date.now() + '_' + Math.floor(Math.random() * 1000000);
+    } while (Object.hasOwn(familyData, newId));
+    const person = { id: newId, mr: mrName, en: enName, parents: [], spouses: [], siblings: [], children: [] };
+    if (rel === 'parent') {
+        focus.parents.push(newId);
+        person.children.push(activePerspectiveId);
+        if (focus.parents.length > 1) {
+            const other = familyData[focus.parents[0]];
+            other.spouses.push(newId);
+            person.spouses.push(other.id);
+        }
+    } else if (rel === 'spouse') {
+        focus.spouses.push(newId);
+        person.spouses.push(activePerspectiveId);
+        person.children = [...focus.children];
+        focus.children.forEach(id => { if (!familyData[id].parents.includes(newId)) familyData[id].parents.push(newId); });
+    } else if (rel === 'sibling') {
+        person.siblings = [activePerspectiveId, ...focus.siblings];
+        person.siblings.forEach(id => familyData[id].siblings.push(newId));
+        person.parents = [...focus.parents];
+        focus.parents.forEach(id => familyData[id].children.push(newId));
+    } else if (rel === 'child') {
+        person.siblings = [...focus.children];
+        person.siblings.forEach(id => familyData[id].siblings.push(newId));
+        focus.children.push(newId);
+        person.parents = [activePerspectiveId, ...focus.spouses];
+        focus.spouses.forEach(id => familyData[id].children.push(newId));
+    } else {
+        return;
+    }
+    familyData[newId] = person;
+    document.getElementById('add-mr-name').value = '';
+    document.getElementById('add-en-name').value = '';
+    update(activePerspectiveId, { force: true });
+}
+
+        function generateTextRepresentation() {
+            let output = "=== कौटुंबिक वृक्ष (Family Tree Text View) ===\n\n";
+            const visited = new Set();
+
+            function processFamily(id, prefix = "") {
+                if (visited.has(id)) return;
+                visited.add(id);
+
+                const person = familyData[id];
+                if (!person) return;
+
+                const partnerText = person.spouses && person.spouses.length > 0 
+                    ? ` [पती/पत्नी: ${person.spouses.map(s => familyData[s] ? familyData[s].mr : "").join(", ")}]` 
+                    : "";
+
+                output += `${prefix}${person.mr} / ${person.en}${partnerText}\n`;
+
+                if (person.children && person.children.length > 0) {
+                    const validChildren = person.children.filter(childId => familyData[childId] && !visited.has(childId));
+                    validChildren.forEach((childId, index) => {
+                        const isLast = index === validChildren.length - 1;
+                        const marker = isLast ? "└── " : "├── ";
+                        const newPrefix = prefix.replace(/├── $/g, "│   ").replace(/└── $/g, "    ") + marker;
+                        processFamily(childId, newPrefix);
+                    });
+                }
+            }
+
+            const topAncestors = Object.keys(familyData).filter(key => familyData[key].parents.length === 0);
+
+            topAncestors.forEach((ancId, index) => {
+                const isLast = index === topAncestors.length - 1;
+                const marker = isLast ? "└── " : "├── ";
+                processFamily(ancId, marker);
+            });
+
+            document.getElementById("text-rep-area").value = output;
+        }
+
+
+
+function toggleTheme() {
+    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', theme);
+    nodesGroup.selectAll('circle').interrupt('perspective').interrupt('color')
+        .transition('color').duration(motionPreference.matches ? 0 : 350).attr('fill', getNodeFill);
+    saveFamilyTree();
+}
+
+function dragstarted(event, node) {
+    stopPerspectiveTransition();
+    const visible = new Set(activeGraph.nodes.map(d => d.id));
+    nodesGroup.selectAll('.node-group').filter(d => !visible.has(d.id)).remove();
+    linksGroup.selectAll('.link-group').filter(d => !activeGraph.links.includes(d)).remove();
+    nodesGroup.selectAll('.node-group').style('opacity', 1);
+    linksGroup.selectAll('.link-group').style('opacity', 1);
+    node.dragOrigin = { x: node.drawX, y: node.drawY, fx: node.fx ?? null, fy: node.fy ?? null };
+    node.didDrag = false;
+}
+
+function dragged(event, node) {
+    if (node.dragOrigin && Math.hypot(event.x - node.dragOrigin.x, event.y - node.dragOrigin.y) >= 4) {
+        node.didDrag = true;
+    }
+    if (!node.didDrag) return;
+    node.x = node.drawX = node.fx = event.x;
+    node.y = node.drawY = node.fy = event.y;
+    nodesGroup.selectAll('.node-group').attr('transform', d => `translate(${d.drawX},${d.drawY})`);
+    drawLink(linksGroup.selectAll('.link-group'));
+}
+
+function dragended(event, node) {
+    if (node.didDrag) dragged(event, node);
+    else if (node.dragOrigin) {
+        node.fx = node.dragOrigin.fx;
+        node.fy = node.dragOrigin.fy;
+    }
+    delete node.dragOrigin;
+}
+
+function searchPerson() {
+    const query = document.getElementById('search-input').value.toLowerCase().trim();
+    if (!query) return;
+    const person = Object.values(familyData).find(d => d.mr.toLowerCase().includes(query) || d.en.toLowerCase().includes(query));
+    if (person) update(person.id);
+}
+
+function handleKeyPress(event) { if (event.key === 'Enter') searchPerson(); }
+
+function resetToInitial() {
+    document.getElementById('search-input').value = '';
+    layoutNodes.forEach(node => { node.fx = null; node.fy = null; });
+    update('madhuri', { force: true });
+}
+
+function zoomIn() { svg.transition().duration(motionPreference.matches ? 0 : 400).call(zoom.scaleBy, 1.2); }
+function zoomOut() { svg.transition().duration(motionPreference.matches ? 0 : 400).call(zoom.scaleBy, 0.8); }
+
+update(activePerspectiveId, { animate: false, persist: false });
+
+    </script>
+</body>
+</html>
