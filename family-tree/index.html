@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>कौटुंबिक वृक्ष (Family Tree) — v1 Readability</title>
+    <title>कौटुंबिक वृक्ष (Family Tree) — Relationship Colours</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
         :root {
-            /* Quiet fills let names lead; outlines retain relationship colours. */
+            /* Bright role fills remain distinct across themes; names use dark ink. */
             --bg-color: #f8fafc;
             --primary-color: #0f172a;
             --accent-color: #1d4ed8;
@@ -15,24 +15,24 @@
             --card-bg: #ffffff;
             --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             
-            --focus-color: #dcfce7;
-            --parent-color: #f3e8ff;
-            --spouse-color: #fef9c3;
-            --sibling-color: #eff6ff;
-            --child-color: #ccfbf1;
-            --unknown-color: #f1f5f9;
-            --focus-stroke: #15803d;
-            --parent-stroke: #7e22ce;
-            --spouse-stroke: #a16207;
-            --sibling-stroke: #1d4ed8;
-            --child-stroke: #0f766e;
-            --unknown-stroke: #64748b;
+            --focus-color: #8794a6;
+            --parent-color: #e879f9;
+            --spouse-color: #facc15;
+            --sibling-color: #60a5fa;
+            --child-color: #fb923c;
+            --unknown-color: #cbd5e1;
+            --focus-stroke: #0f172a;
+            --parent-stroke: #701a75;
+            --spouse-stroke: #854d0e;
+            --sibling-stroke: #1e3a8a;
+            --child-stroke: #9a3412;
+            --unknown-stroke: #334155;
             --graph-border: #cbd5e1;
             --error-color: #be123c;
             --text-color: #0f172a;
             --sublabel-color: #1e293b;
             --line-color: #64748b;
-            --text-on-node: #172033;
+            --text-on-node: #0f172a;
         }
 
         [data-theme="dark"] {
@@ -42,24 +42,24 @@
             --border-color: #cbd5e1;
             --card-bg: #0f172a;
             
-            --focus-color: #143124;
-            --parent-color: #2b203b;
-            --spouse-color: #3b3212;
-            --sibling-color: #172e47;
-            --child-color: #103b3a;
-            --unknown-color: #253042;
-            --focus-stroke: #4ade80;
-            --parent-stroke: #c084fc;
-            --spouse-stroke: #facc15;
-            --sibling-stroke: #60a5fa;
-            --child-stroke: #2dd4bf;
-            --unknown-stroke: #94a3b8;
+            --focus-color: #f8fafc;
+            --parent-color: #e879f9;
+            --spouse-color: #facc15;
+            --sibling-color: #60a5fa;
+            --child-color: #fb923c;
+            --unknown-color: #cbd5e1;
+            --focus-stroke: #0f172a;
+            --parent-stroke: #701a75;
+            --spouse-stroke: #854d0e;
+            --sibling-stroke: #1e3a8a;
+            --child-stroke: #9a3412;
+            --unknown-stroke: #334155;
             --graph-border: #475569;
             --error-color: #fda4af;
             --text-color: #f8fafc;
             --sublabel-color: #cbd5e1;
             --line-color: #94a3b8;
-            --text-on-node: #f1f5f9;
+            --text-on-node: #0f172a;
         }
 
         body {
@@ -153,6 +153,7 @@
         /* Both languages have separate, bounded space inside the original circles. */
         .node-label { font-size: 14px; font-weight: 600; pointer-events: none; text-anchor: middle; fill: var(--text-on-node); }
         .node-sublabel { font-size: 12px; fill: var(--text-on-node); pointer-events: none; text-anchor: middle; font-weight: 400; }
+        .node-role { font-size: 7.5px; font-weight: 700; fill: var(--text-on-node); pointer-events: none; text-anchor: middle; }
         
         .link { stroke: var(--line-color); stroke-width: 1.5px; fill: none; }
 
@@ -162,8 +163,8 @@
         .legend { background: var(--card-bg); padding: 10px 12px; border-top: 1px solid var(--graph-border); font-size: 11px; display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--text-color); font-weight: 400; }
         .legend-heading { flex-basis: 100%; font-weight: 600; color: var(--sublabel-color); }
         .legend-item { display: flex; align-items: center; gap: 8px; }
-        .legend-color { width: 12px; height: 12px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid; }
-        .legend-color-selected { border-width: 3px; width: 9px; height: 9px; }
+        .legend-color { box-sizing: border-box; width: 20px; height: 20px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid; }
+        .legend-color-selected { border-width: 3px; }
 
         .save-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%; max-width: 1400px; margin: -8px 0 16px; }
         #save-status { flex-basis: 100%; text-align: center; font-size: 13px; color: var(--sublabel-color); min-height: 1.5em; }
@@ -1810,6 +1811,24 @@ function wrapText(selection, maxWidth, lineHeight, centerY) {
     });
 }
 
+const ROLE_LABELS = {
+    self: 'निवड · Selected', parent: 'पालक · Parent', spouse: 'जोडीदार · Spouse',
+    sibling: 'भावंड · Sibling', child: 'मूल · Child'
+};
+
+function fitRoleLabel(selection) {
+    selection.each(function () {
+        if (this.getComputedTextLength() <= 66) return;
+        const text = d3.select(this);
+        const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('mr', { granularity: 'grapheme' }) : null;
+        const parts = segmenter ? Array.from(segmenter.segment(text.text()), part => part.segment) : Array.from(text.text());
+        while (parts.length && this.getComputedTextLength() > 66) {
+            parts.pop();
+            text.text(parts.join('').trimEnd() + '…');
+        }
+    });
+}
+
 function getNodeColor(node, suffix) {
     const variable = { self: 'focus', parent: 'parent', spouse: 'spouse', sibling: 'sibling', child: 'child' }[node.relType] || 'unknown';
     return getComputedStyle(document.documentElement).getPropertyValue(`--${variable}-${suffix}`).trim();
@@ -1880,10 +1899,12 @@ function update(focusId, { animate = true, persist = true, force = false } = {})
     entered.append('title');
     entered.append('text').attr('class', 'node-label');
     entered.append('text').attr('class', 'node-sublabel');
+    entered.append('text').attr('class', 'node-role').attr('y', 43);
     const allNodes = entered.merge(node).style('pointer-events', null);
-    allNodes.select('title').text(d => `${d.mr}\n${d.en}`);
+    allNodes.select('title').text(d => `${d.mr}\n${d.en}\n${ROLE_LABELS[d.relType] || 'नाते · Relative'}`);
     allNodes.select('.node-label').text(d => d.mr).call(wrapText, 84, 16, -16);
     allNodes.select('.node-sublabel').text(d => d.en).call(wrapText, 84, 14, 18);
+    allNodes.select('.node-role').text(d => ROLE_LABELS[d.relType] || 'नाते · Relative').call(fitRoleLabel);
     allNodes.select('circle').interrupt('color').transition(transition)
         .attr('fill', getNodeFill).attr('stroke', getNodeStroke).attr('stroke-width', d => d.relType === 'self' ? 3 : 1.5);
     allNodes.transition(transition).style('opacity', 1).tween('position', function (d) {

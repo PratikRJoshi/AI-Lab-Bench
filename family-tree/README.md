@@ -17,8 +17,8 @@ An internet connection is needed to load D3 v7 from `d3js.org`.
 - 80 embedded family members, with names in Marathi and English.
 - Each opening and the Home button start on गणपतराव (Ganpatrao), even when a saved copy last selected someone else. Saved relatives and theme still restore.
 - Larger bilingual labels, wrapping to two lines per language. Long names use an ellipsis; hover over a circle to see the full name.
-- Pale relationship fills, matching coloured outlines, and a thicker green outline for the selected person. Dark mode uses muted dark fills and light text.
-- Spouses use yellow and children use teal, with matching legend markers in both themes.
+- Bright relationship fills in both themes: parents magenta, spouses yellow, siblings blue and children orange. The selected person is white in dark mode and silver in light mode, with a thicker outline. Dark name text stays readable on the filled circles.
+- Larger legend markers match the node colours. Compact bilingual relationship labels appear inside circles; hover over a circle for its full name and relationship.
 - Evenly spaced relatives around the selected person. The ring expands for larger families; the graph automatically fits the available space when the selection changes.
 - Lines stop outside circles. Settled layouts have no overlapping nodes, crossing edges, or edges passing through unrelated nodes. Duplicate relationships share one line; self references do not create loops. Family records are preserved.
 - Relationship text appears in line tooltips and the legend below the graph, clear of names and connecting lines.
@@ -40,7 +40,9 @@ Run with Node.js 24 or newer; no packages need installing:
 node family-tree/tests/checkpoint.test.mjs
 ```
 
-The 23 checks cover Ganpatrao startup and Home behavior, saving and restoring relatives, damaged and unavailable storage, portable downloads, relationship updates, gradual position reuse, drag ordering, bounded bilingual wrapping, and name contrast in both themes. Geometry checks cover all 80 perspectives, single-person and dense families of up to 200 relatives, duplicate relationships, node separation, line clipping, edge crossings, and edges passing through nodes. They use DOM stubs and do not exercise browser rendering or visually assess the transitions. Wrapping checks exercise the fitting algorithm with deterministic text measurements; actual glyph rendering depends on the browser's fonts.
+The 23 checks cover Ganpatrao startup and Home behavior, saving and restoring relatives, damaged and unavailable storage, portable downloads, relationship updates, gradual position reuse, drag ordering, bounded bilingual wrapping, and name/boundary contrast in both themes. Geometry checks cover all 80 perspectives, single-person and dense families of up to 200 relatives, duplicate relationships, node separation, line clipping, edge crossings, and edges passing through nodes. They use DOM stubs and do not exercise browser rendering or visually assess the transitions. Wrapping checks exercise the fitting algorithm with deterministic text measurements; actual glyph rendering depends on the browser's fonts.
+
+The retained [colour previews](previews/README.md) compare relationship and individual colours. The user selected the relationship design (A). Preview tooling and its additional DOM checks are separate from the production save format and storage key.
 
 ## Original checkpoint
 

@@ -256,7 +256,7 @@ test('Unbroken names are bounded without splitting Marathi graphemes', () => {
     }
 });
 
-test('Names retain at least 4.5:1 contrast against every relationship fill in both themes', () => {
+test('Names and node boundaries retain readable contrast in both themes', () => {
     const luminance = hex => {
         const channels = hex.match(/[a-f0-9]{2}/gi).map(channel => parseInt(channel, 16) / 255)
             .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
@@ -266,10 +266,15 @@ test('Names retain at least 4.5:1 contrast against every relationship fill in bo
         const css = html.slice(html.indexOf(selector)).split('}')[0];
         const variables = Object.fromEntries([...css.matchAll(/--([\w-]+):\s*(#[a-f0-9]{6})/gi)].map(match => [match[1], match[2]]));
         const text = luminance(variables['text-on-node']);
+        const canvas = luminance(variables['card-bg']);
+        const ratio = (first, second) => (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
         for (const role of ['focus', 'parent', 'spouse', 'sibling', 'child', 'unknown']) {
             const fill = luminance(variables[role + '-color']);
             const contrast = (Math.max(text, fill) + 0.05) / (Math.min(text, fill) + 0.05);
             assert.ok(contrast >= 4.5, `${selector} ${role}: ${contrast}`);
+            const stroke = luminance(variables[role + '-stroke']);
+            assert.ok(ratio(fill, canvas) >= 3 || ratio(stroke, canvas) >= 3, `${selector} ${role}: invisible boundary`);
+            if (role === 'focus') assert.ok(ratio(fill, canvas) >= 3, `${selector}: selected fill blends into the canvas`);
         }
     }
 });

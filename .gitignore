@@ -9,3 +9,6 @@ __pycache__/
 *.pyc
 *.pyo
 coplans/
+
+# Optional family-tree preview test packages
+family-tree/node_modules/
