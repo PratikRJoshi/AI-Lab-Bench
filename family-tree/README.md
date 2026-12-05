@@ -1,6 +1,6 @@
-# Hierarchical family tree
+# Family tree
 
-A traditional, top-to-bottom family tree in Marathi and English. Ancestors appear above their descendants, confirmed partners share a row, and siblings connect beneath their parents through a shared family connector.
+Checkpoint of the current Marathi and English family-tree application, saved before further changes.
 
 ## Open
 
@@ -12,44 +12,31 @@ open family-tree/index.html
 
 An internet connection is needed to load D3 v7 from `d3js.org`.
 
-## Explore
+## Included behavior
 
-- **Selected branch** shows the selected person's ancestors, partner group, and descendants. It starts with Madhuri's four-generation branch so individual names remain readable.
-- **Whole family** shows all 80 embedded people, including separate recorded branches. Zoom or switch back to a selected branch to read individual names.
-- Click a person, use Tab and Enter, or search in Marathi or English to explore another branch. Repeated names offer a choice with parent or spouse context.
-- Drag the background to pan. Use the mouse wheel, + / −, Fit tree, or Find selected to navigate.
-- Drag a person horizontally to move their entire partner group while keeping its generation row. Double-click restores its automatic position. These manual position adjustments last for the current session.
-- Transitions take about one second. Reduced-motion settings skip the animation.
-
-## Family records
-
-All embedded person records are retained from the original checkpoint. The layout does not invent missing ancestors. Dashed sibling ties connect recorded siblings whose parents are unknown.
-
-Only mutually recorded spouse relationships are drawn as confirmed partner links. Three one-sided spouse entries involving Ashwini remain in the data and are listed under **relationship records to review**. They are not silently corrected. Parent-record cycles are flagged rather than forcing a false generation order.
-
-## Save
-
-Additions save automatically in the browser. The Save button saves manually; selection, theme, and branch/whole-family view are restored. Existing saves from the original version remain compatible. Download saved HTML to keep a portable copy containing added relatives.
+- 80 embedded family members, with names in Marathi and English.
+- Click a person to see their immediate relatives; search, zoom, and drag nodes.
+- Gradual transitions of about one second, with reused positions and fading relatives.
+- Automatic browser saving, a manual Save button, and restored selection and theme.
+- Download saved HTML to keep a portable copy containing added relatives.
+- Reduced-motion support and messages when browser storage is unavailable or a save is damaged.
 
 Browser saves depend on the browser and file location, and can be removed when browser data is cleared. Use **Download saved HTML** for a portable backup. Opening the app does not rewrite this repository's HTML file; add a downloaded copy to Git when you want to preserve subsequent data changes in the repository.
 
 ## Validate
 
-The application needs no build or package installation. Development checks require Node.js 24 or newer and the test-only D3 and jsdom packages:
+Run with Node.js 24 or newer; no packages need installing:
 
 ```sh
-npm ci --prefix family-tree
-npm test --prefix family-tree
+node family-tree/tests/checkpoint.test.mjs
 ```
 
-Checks cover persistence, damaged and blocked storage, portable downloads, all 80 selected branches, generations, partner alignment, non-overlapping automatic positions, disconnected branches, duplicate-name search, keyboard selection, horizontal partner-group dragging, cyclic records, and interrupted animation. Interaction checks execute actual D3 against a simulated document; they do not visually test a browser rendering engine.
+The 16 checks cover saving and restoring relatives, damaged and unavailable storage, portable downloads, relationship updates, position reuse, and drag behavior. They use DOM stubs and do not exercise browser rendering or visually assess the transitions.
 
-## Return to the earlier version
+## Checkpoint integrity
 
-The original app with saving and gradual transitions is tagged [`family-tree-v1`](https://github.com/PratikRJoshi/AI-Lab-Bench/tree/family-tree-v1/family-tree), pointing to commit `e694bd7`. To inspect that checkpoint without moving a branch:
+`index.html` is an exact copy of the standalone HTML delivered for this checkpoint, including its embedded family data. Its SHA-256 is:
 
-```sh
-git switch --detach family-tree-v1
+```text
+8416f8ca452cf1519dc0e55edb42fa34098ee5842ed8e7945182e2c3a2acfe08
 ```
-
-The rejected redesign commit `e775b6d` was removed from `main` before this hierarchical version was created. This version is based directly on the tagged checkpoint.

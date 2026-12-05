@@ -5,7 +5,6 @@ import vm from 'node:vm';
 const html = fs.readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const embedded = JSON.parse(html.match(/<script id="family-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
 const stateCode = html.match(/<script id="tree-state">([\s\S]*?)<\/script>/)[1];
-const modelCode = html.match(/<script id="tree-model">([\s\S]*?)<\/script>/)[1];
 const appCode = html.match(/<script id="tree-app">([\s\S]*?)<\/script>/)[1];
 const KEY = 'family-tree-ganpatrao-narayan-v1';
 
@@ -126,10 +125,9 @@ function setupAppLogic() {
     page.sandbox.selection = selection;
     page.sandbox.d3 = { select: () => selection };
     // Exercise the real data and event functions without launching a browser or a force renderer.
-    const functions = appCode.slice(appCode.indexOf('function graphNode('), appCode.indexOf("\ndocument.getElementById('search-input').addEventListener"));
-    vm.runInContext(modelCode, page.sandbox);
-    page.run(`const layoutNodes = new Map(); const unitOffsets = new Map(); let activeGraph = { nodes: [], links: [] };
-        const nodesGroup = selection; const linksGroup = selection; const svg = selection;`);
+    const functions = appCode.slice(appCode.indexOf('function graphNode('), appCode.lastIndexOf('\nupdate(activePerspectiveId,'));
+    page.run(`const layoutNodes = new Map(); let activeGraph = { nodes: [], links: [] };
+        const nodesGroup = selection; const linksGroup = selection;`);
     vm.runInContext(functions, page.sandbox);
     page.run('update = () => saveFamilyTree();');
     return page;
@@ -152,21 +150,24 @@ for (const relationship of ['parent', 'spouse', 'sibling', 'child']) {
     });
 }
 
-test('Moving between hierarchical branches preserves the current render positions', () => {
+test('Moving between family views reuses node positions and dragged pins', () => {
     const page = setupAppLogic();
     assert.equal(page.run(`const first = buildPerspectiveGraph('madhuri');
         const pratikNode = first.nodes.find(node => node.id === 'pratik');
-        pratikNode.drawX = 123; pratikNode.drawY = 456;
+        pratikNode.drawX = 123; pratikNode.drawY = 456; pratikNode.fx = 123;
         buildPerspectiveGraph('pratik').nodes.find(node => node.id === 'pratik') === pratikNode;`), true);
     assert.equal(page.run('layoutNodes.get("pratik").drawX'), 123);
-    assert.equal(page.run('layoutNodes.get("pratik").drawY'), 456);
+    assert.equal(page.run('layoutNodes.get("pratik").fx'), 123);
 });
 
-test('The hierarchy groups confirmed partners and places each child below the parents', () => {
+test('A click does not pin a node; an actual drag does', () => {
     const page = setupAppLogic();
-    assert.equal(page.run(`const graph = buildPerspectiveGraph('madhuri');
-        graph.nodeById.get('madhuri').y === graph.nodeById.get('rajiv').y;`), true);
-    assert.equal(page.run("graph.nodeById.get('pratik').y > graph.nodeById.get('madhuri').y"), true);
+    page.run(`const dragNode = { id: 'pratik', drawX: 100, drawY: 200, fx: null, fy: null };
+        dragstarted({}, dragNode); dragended({x:100,y:200}, dragNode);`);
+    assert.equal(page.run('dragNode.fx'), null);
+    page.run('dragstarted({}, dragNode); dragged({x:140,y:240}, dragNode); dragended({x:140,y:240}, dragNode);');
+    assert.equal(page.run('dragNode.fx'), 140);
+    assert.equal(page.run('dragNode.drawY'), 240);
 });
 
 test('The delivered HTML retains bilingual names and includes the save controls', () => {
@@ -174,7 +175,6 @@ test('The delivered HTML retains bilingual names and includes the save controls'
     assert.ok(html.includes('💾 जतन करा (Save)'));
     assert.equal(embedded.familyData.pratik.mr, 'प्रतिक');
     new vm.Script(stateCode);
-    new vm.Script(modelCode);
     new vm.Script(appCode);
 });
 
