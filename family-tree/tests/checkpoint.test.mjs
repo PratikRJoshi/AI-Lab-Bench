@@ -133,6 +133,55 @@ function setupAppLogic() {
     return page;
 }
 
+test('Short names remain complete and long bilingual names fit at most two lines', () => {
+    const page = setupAppLogic();
+    page.sandbox.measure = value => [...new Intl.Segmenter('mr', { granularity: 'grapheme' }).segment(value)].length * 10;
+    assert.equal(page.run('fitNameLines("प्रतिक", measure, 84).join(" ")'), 'प्रतिक');
+    assert.equal(page.run('fitNameLines("Pratik", measure, 84).join(" ")'), 'Pratik');
+    for (const name of ['बालकृष्ण (अप्पा) गणपतराव जोशी विस्तृत नाव', 'Balkrishna (Appa) Ganpatrao Joshi Extended Name']) {
+        page.sandbox.name = name;
+        const lines = Array.from(page.run('fitNameLines(name, measure, 84)'));
+        assert.equal(lines.length, 2);
+        assert.ok(lines.every(line => page.sandbox.measure(line) <= 84));
+        assert.ok(lines.at(-1).endsWith('…'));
+    }
+});
+
+test('Unbroken names are bounded without splitting Marathi graphemes', () => {
+    const page = setupAppLogic();
+    const segmenter = new Intl.Segmenter('mr', { granularity: 'grapheme' });
+    page.sandbox.measure = value => [...segmenter.segment(value)].length * 10;
+    for (const name of ['Pratik'.repeat(20), 'क्षी'.repeat(30)]) {
+        page.sandbox.name = name;
+        const lines = Array.from(page.run('fitNameLines(name, measure, 84)'));
+        assert.equal(lines.length, 2);
+        assert.ok(lines.every(line => page.sandbox.measure(line) <= 84));
+        const shown = lines.join('').replace(/…$/, '');
+        const boundaries = new Set([...segmenter.segment(name)].map(part => part.index + part.segment.length));
+        assert.ok(name.startsWith(shown));
+        assert.ok(boundaries.has(lines[0].length));
+        assert.ok(boundaries.has(shown.length));
+    }
+});
+
+test('Names retain at least 4.5:1 contrast against every relationship fill in both themes', () => {
+    const luminance = hex => {
+        const channels = hex.match(/[a-f0-9]{2}/gi).map(channel => parseInt(channel, 16) / 255)
+            .map(channel => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4);
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    };
+    for (const selector of [':root', '[data-theme="dark"]']) {
+        const css = html.slice(html.indexOf(selector)).split('}')[0];
+        const variables = Object.fromEntries([...css.matchAll(/--([\w-]+):\s*(#[a-f0-9]{6})/gi)].map(match => [match[1], match[2]]));
+        const text = luminance(variables['text-on-node']);
+        for (const role of ['focus', 'parent', 'spouse', 'sibling', 'child', 'unknown']) {
+            const fill = luminance(variables[role + '-color']);
+            const contrast = (Math.max(text, fill) + 0.05) / (Math.min(text, fill) + 0.05);
+            assert.ok(contrast >= 4.5, `${selector} ${role}: ${contrast}`);
+        }
+    }
+});
+
 for (const relationship of ['parent', 'spouse', 'sibling', 'child']) {
     test('Adding a ' + relationship + ' saves its family relationships and reopens correctly', () => {
         const page = setupAppLogic();

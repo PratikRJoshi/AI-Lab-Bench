@@ -3,11 +3,11 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>कौटुंबिक वृक्ष (Family Tree) — Saved & Smooth</title>
+    <title>कौटुंबिक वृक्ष (Family Tree) — v1 Readability</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
         :root {
-            /* HIGH CONTRAST (Light Mode) */
+            /* Quiet fills let names lead; outlines retain relationship colours. */
             --bg-color: #f8fafc;
             --primary-color: #0f172a;
             --accent-color: #1d4ed8;
@@ -15,36 +15,51 @@
             --card-bg: #ffffff;
             --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             
-            --focus-color: #15803d;      /* Forest Green */
-            --parent-color: #4b0082;     /* Indigo-Purple */
-            --spouse-color: #b91c1c;     /* Scarlet Crimson */
-            --sibling-color: #1d4ed8;    /* Sapphire Blue */
-            --child-color: #b45309;      /* Dark Amber Orange */
-            --unknown-color: #475569;    
+            --focus-color: #dcfce7;
+            --parent-color: #f3e8ff;
+            --spouse-color: #fff1f2;
+            --sibling-color: #eff6ff;
+            --child-color: #fff7ed;
+            --unknown-color: #f1f5f9;
+            --focus-stroke: #15803d;
+            --parent-stroke: #7e22ce;
+            --spouse-stroke: #be123c;
+            --sibling-stroke: #1d4ed8;
+            --child-stroke: #9a3412;
+            --unknown-stroke: #64748b;
+            --graph-border: #cbd5e1;
+            --error-color: #be123c;
             --text-color: #0f172a;
             --sublabel-color: #1e293b;
-            --line-color: #000000;       
-            --text-on-node: #ffffff;     
+            --line-color: #64748b;
+            --text-on-node: #172033;
         }
 
         [data-theme="dark"] {
-            /* Contrast Adjusted Colors (Dark Theme) */
             --bg-color: #020617;
             --primary-color: #f8fafc;
             --accent-color: #3b82f6;
             --border-color: #cbd5e1;
             --card-bg: #0f172a;
             
-            --focus-color: #10b981;      
-            --parent-color: #c084fc;     
-            --spouse-color: #f43f5e;     
-            --sibling-color: #38bdf8;    
-            --child-color: #fbbf24;      
-            --unknown-color: #94a3b8;
+            --focus-color: #143124;
+            --parent-color: #2b203b;
+            --spouse-color: #35202a;
+            --sibling-color: #172e47;
+            --child-color: #342919;
+            --unknown-color: #253042;
+            --focus-stroke: #4ade80;
+            --parent-stroke: #c084fc;
+            --spouse-stroke: #fb7185;
+            --sibling-stroke: #60a5fa;
+            --child-stroke: #fb923c;
+            --unknown-stroke: #94a3b8;
+            --graph-border: #475569;
+            --error-color: #fda4af;
             --text-color: #f8fafc;
             --sublabel-color: #cbd5e1;
             --line-color: #94a3b8;
-            --text-on-node: #090d16;     
+            --text-on-node: #f1f5f9;
         }
 
         body {
@@ -79,11 +94,11 @@
         
         #graph-container {
             flex: 2;
-            border: 3px solid var(--border-color);
+            border: 1px solid var(--graph-border);
             border-radius: 8px;
             background-color: var(--card-bg);
             position: relative;
-            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
             overflow: hidden;
         }
 
@@ -126,28 +141,30 @@
         }
 
         svg { width: 100%; height: 100%; }
-        .node { cursor: pointer; transition: stroke 0.2s, r 0.2s, filter 0.2s; }
-        .node:hover { filter: brightness(0.85); }
+        .node { cursor: pointer; transition: filter 0.2s; }
+        .node-group:hover .node { filter: brightness(0.96); }
         
         .node-active { stroke: var(--primary-color) !important; stroke-width: 5px !important; }
         
-        /* Font and Wrapping Optimization Inside Circles */
-        .node-label { font-size: 10px; font-weight: 800; pointer-events: none; text-anchor: middle; fill: var(--text-on-node) !important; }
-        .node-sublabel { font-size: 8px; fill: var(--text-on-node) !important; pointer-events: none; text-anchor: middle; font-weight: 600; opacity: 0.9; }
+        /* Both languages have separate, bounded space inside the original circles. */
+        .node-label { font-size: 14px; font-weight: 600; pointer-events: none; text-anchor: middle; fill: var(--text-on-node); }
+        .node-sublabel { font-size: 12px; fill: var(--text-on-node); pointer-events: none; text-anchor: middle; font-weight: 400; }
         
-        .link { stroke: var(--line-color); stroke-opacity: 0.9; stroke-width: 3.5px; fill: none; }
-        .link-label { font-size: 11px; fill: var(--primary-color); pointer-events: none; text-anchor: middle; font-weight: 800; }
+        .link { stroke: var(--line-color); stroke-width: 1.5px; fill: none; vector-effect: non-scaling-stroke; }
+        .link-label { font-size: 11px; fill: var(--sublabel-color); pointer-events: none; text-anchor: middle; font-weight: 400; paint-order: stroke; stroke: var(--card-bg); stroke-width: 4px; stroke-linejoin: round; }
 
         .zoom-controls { position: absolute; bottom: 15px; right: 15px; display: flex; flex-direction: column; gap: 5px; z-index: 10; }
         .zoom-btn { width: 35px; height: 35px; border-radius: 50%; background-color: var(--card-bg); color: var(--text-color); border: 3px solid var(--border-color); font-weight: bold; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
 
-        .legend { position: absolute; bottom: 15px; left: 15px; background: var(--card-bg); padding: 10px; border-radius: 6px; border: 3px solid var(--border-color); font-size: 11px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; color: var(--text-color); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); font-weight: bold; }
+        .legend { position: absolute; bottom: 15px; left: 15px; background: var(--card-bg); padding: 10px 12px; border-radius: 6px; border: 1px solid var(--graph-border); font-size: 11px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; color: var(--text-color); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); font-weight: 400; }
+        .legend-heading { font-weight: 600; color: var(--sublabel-color); }
         .legend-item { display: flex; align-items: center; gap: 8px; }
-        .legend-color { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--border-color); }
+        .legend-color { width: 12px; height: 12px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid; }
+        .legend-color-selected { border-width: 3px; width: 9px; height: 9px; }
 
         .save-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%; max-width: 1400px; margin: -8px 0 16px; }
         #save-status { flex-basis: 100%; text-align: center; font-size: 13px; color: var(--sublabel-color); min-height: 1.5em; }
-        #save-status[data-state="error"] { color: var(--spouse-color); font-weight: bold; }
+        #save-status[data-state="error"] { color: var(--error-color); font-weight: bold; }
         .sidebar { overflow-y: auto; }
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
     </style>
@@ -174,11 +191,12 @@
         <div id="graph-container">
             <svg id="canvas"></svg>
             <div class="legend">
-                <div class="legend-item"><div class="legend-color" style="background: var(--focus-color)"></div><strong>निवडलेली व्यक्ती (Selected)</strong></div>
-                <div class="legend-item"><div class="legend-color" style="background: var(--parent-color)"></div>आई / वडील (Parents)</div>
-                <div class="legend-item"><div class="legend-color" style="background: var(--spouse-color)"></div>पती / पत्नी (Spouses)</div>
-                <div class="legend-item"><div class="legend-color" style="background: var(--sibling-color)"></div>भाऊ / बहीण (Siblings)</div>
-                <div class="legend-item"><div class="legend-color" style="background: var(--child-color)"></div>मुलगा / मुलगी (Children)</div>
+                <div class="legend-heading">निवडलेल्या व्यक्तीशी नाते (Relative to selection)</div>
+                <div class="legend-item"><div class="legend-color legend-color-selected" style="background: var(--focus-color); border-color: var(--focus-stroke)"></div><strong>निवडलेली व्यक्ती (Selected)</strong></div>
+                <div class="legend-item"><div class="legend-color" style="background: var(--parent-color); border-color: var(--parent-stroke)"></div>आई / वडील (Parents)</div>
+                <div class="legend-item"><div class="legend-color" style="background: var(--spouse-color); border-color: var(--spouse-stroke)"></div>पती / पत्नी (Spouses)</div>
+                <div class="legend-item"><div class="legend-color" style="background: var(--sibling-color); border-color: var(--sibling-stroke)"></div>भाऊ / बहीण (Siblings)</div>
+                <div class="legend-item"><div class="legend-color" style="background: var(--child-color); border-color: var(--child-stroke)"></div>मुलगा / मुलगी (Children)</div>
             </div>
             <div class="zoom-controls">
                 <button class="zoom-btn" onclick="zoomIn()">+</button>
@@ -1703,32 +1721,61 @@ function buildPerspectiveGraph(centerId) {
     return { nodes: [...nodes.values()], links };
 }
 
-function wrapText(selection, maxWidth) {
+function fitNameLines(value, measure, maxWidth) {
+    const lines = [];
+    const segmenter = typeof Intl.Segmenter === 'function'
+        ? new Intl.Segmenter('mr', { granularity: 'grapheme' }) : null;
+    let remaining = value.trim().replace(/\s+/g, ' ');
+    while (remaining && lines.length < 2) {
+        if (measure(remaining) <= maxWidth) {
+            lines.push(remaining);
+            break;
+        }
+        const parts = segmenter ? Array.from(segmenter.segment(remaining), part => part.segment) : Array.from(remaining);
+        const suffix = lines.length === 1 ? '…' : '';
+        let low = 0;
+        let high = parts.length;
+        // Binary search bounds even very long names without splitting Marathi characters.
+        while (low < high) {
+            const middle = Math.ceil((low + high) / 2);
+            if (measure(parts.slice(0, middle).join('') + suffix) <= maxWidth) low = middle;
+            else high = middle - 1;
+        }
+        if (!low) {
+            lines.push('…');
+            break;
+        }
+        let prefix = parts.slice(0, low).join('');
+        if (!suffix && prefix.lastIndexOf(' ') > 0) prefix = prefix.slice(0, prefix.lastIndexOf(' '));
+        lines.push(prefix.trimEnd() + suffix);
+        remaining = remaining.slice(prefix.length).trimStart();
+    }
+    return lines;
+}
+
+function wrapText(selection, maxWidth, lineHeight, centerY) {
     selection.each(function () {
         const text = d3.select(this);
-        const words = text.text().split(/\s+/);
-        const y = text.attr('y');
-        let line = [];
-        let lineNumber = 0;
-        let span = text.text(null).append('tspan').attr('x', 0).attr('y', y).attr('dy', '0em');
-        for (const word of words) {
-            line.push(word);
-            span.text(line.join(' '));
-            if (line.length > 1 && span.node().getComputedTextLength() > maxWidth) {
-                line.pop();
-                span.text(line.join(' '));
-                line = [word];
-                span = text.append('tspan').attr('x', 0).attr('y', y)
-                    .attr('dy', (++lineNumber * 1.1) + 'em').text(word);
-            }
-        }
+        const value = text.text();
+        const probe = text.text(null).append('tspan');
+        const lines = fitNameLines(value, candidate => {
+            probe.text(candidate);
+            return probe.node().getComputedTextLength();
+        }, maxWidth);
+        probe.remove();
+        text.selectAll('tspan').data(lines).join('tspan')
+            .attr('x', 0).attr('y', (_, index) => centerY + (index - (lines.length - 1) / 2) * lineHeight)
+            .text(line => line);
     });
 }
 
-function getNodeFill(node) {
+function getNodeColor(node, suffix) {
     const variable = { self: 'focus', parent: 'parent', spouse: 'spouse', sibling: 'sibling', child: 'child' }[node.relType] || 'unknown';
-    return getComputedStyle(document.documentElement).getPropertyValue(`--${variable}-color`).trim();
+    return getComputedStyle(document.documentElement).getPropertyValue(`--${variable}-${suffix}`).trim();
 }
+
+function getNodeFill(node) { return getNodeColor(node, 'color'); }
+function getNodeStroke(node) { return getNodeColor(node, 'stroke'); }
 
 function stopPerspectiveTransition() {
     nodesGroup.selectAll('*').interrupt('perspective');
@@ -1794,13 +1841,16 @@ function update(focusId, { animate = true, persist = true, force = false } = {})
         .call(d3.drag().clickDistance(4).subject((event, d) => ({ x: d.drawX, y: d.drawY }))
             .on('start', dragstarted).on('drag', dragged).on('end', dragended));
     entered.append('circle').attr('r', 58).attr('class', 'node')
-        .attr('stroke', 'var(--border-color)').attr('stroke-width', 2.5).attr('fill', getNodeFill);
-    entered.append('text').attr('class', 'node-label').attr('y', -14);
-    entered.append('text').attr('class', 'node-sublabel').attr('y', 10);
+        .attr('stroke', getNodeStroke).attr('fill', getNodeFill);
+    entered.append('title');
+    entered.append('text').attr('class', 'node-label');
+    entered.append('text').attr('class', 'node-sublabel');
     const allNodes = entered.merge(node).style('pointer-events', null);
-    allNodes.select('.node-label').text(d => d.mr).call(wrapText, 80);
-    allNodes.select('.node-sublabel').text(d => d.en).call(wrapText, 80);
-    allNodes.select('circle').interrupt('color').transition(transition).attr('fill', getNodeFill);
+    allNodes.select('title').text(d => `${d.mr}\n${d.en}`);
+    allNodes.select('.node-label').text(d => d.mr).call(wrapText, 84, 16, -16);
+    allNodes.select('.node-sublabel').text(d => d.en).call(wrapText, 84, 14, 18);
+    allNodes.select('circle').interrupt('color').transition(transition)
+        .attr('fill', getNodeFill).attr('stroke', getNodeStroke).attr('stroke-width', d => d.relType === 'self' ? 3 : 1.5);
     allNodes.transition(transition).style('opacity', 1).tween('position', function (d) {
         const interpolateX = d3.interpolateNumber(d.drawX, d.x);
         const interpolateY = d3.interpolateNumber(d.drawY, d.y);
@@ -1924,7 +1974,9 @@ function toggleTheme() {
     const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
     document.documentElement.setAttribute('data-theme', theme);
     nodesGroup.selectAll('circle').interrupt('perspective').interrupt('color')
-        .transition('color').duration(motionPreference.matches ? 0 : 350).attr('fill', getNodeFill);
+        .transition('color').duration(motionPreference.matches ? 0 : 350)
+        .attr('fill', getNodeFill).attr('stroke', getNodeStroke)
+        .attr('stroke-width', d => d.relType === 'self' ? 3 : 1.5);
     saveFamilyTree();
 }
 

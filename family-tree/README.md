@@ -1,6 +1,6 @@
 # Family tree
 
-Checkpoint of the current Marathi and English family-tree application, saved before further changes.
+Marathi and English family tree, based on the `family-tree-v1` checkpoint. This readability pass keeps v1's circles and immediate-relative layout.
 
 ## Open
 
@@ -15,6 +15,9 @@ An internet connection is needed to load D3 v7 from `d3js.org`.
 ## Included behavior
 
 - 80 embedded family members, with names in Marathi and English.
+- Larger bilingual labels, wrapping to two lines per language. Long names use an ellipsis; hover over a circle to see the full name.
+- Pale relationship fills, matching coloured outlines, and a thicker green outline for the selected person. Dark mode uses muted dark fills and light text.
+- Thinner connecting lines, relationship labels with a background halo, and a lighter legend explaining relationships to the selected person.
 - Click a person to see their immediate relatives; search, zoom, and drag nodes.
 - Gradual transitions of about one second, with reused positions and fading relatives.
 - Automatic browser saving, a manual Save button, and restored selection and theme.
@@ -31,11 +34,18 @@ Run with Node.js 24 or newer; no packages need installing:
 node family-tree/tests/checkpoint.test.mjs
 ```
 
-The 16 checks cover saving and restoring relatives, damaged and unavailable storage, portable downloads, relationship updates, position reuse, and drag behavior. They use DOM stubs and do not exercise browser rendering or visually assess the transitions.
+The 19 checks cover saving and restoring relatives, damaged and unavailable storage, portable downloads, relationship updates, position reuse, drag behavior, bounded bilingual wrapping, and name contrast in both themes. They use DOM stubs and do not exercise browser rendering or visually assess the transitions. Wrapping checks exercise the fitting algorithm with deterministic text measurements; actual glyph rendering depends on the browser's fonts.
 
-## Checkpoint integrity
+## Original checkpoint
 
-`index.html` is an exact copy of the standalone HTML delivered for this checkpoint, including its embedded family data. Its SHA-256 is:
+The unchanged original is tagged `family-tree-v1`. To inspect it without changing this checkout:
+
+```sh
+git show family-tree-v1:family-tree/index.html > /tmp/family-tree-v1.html
+open /tmp/family-tree-v1.html
+```
+
+That original HTML's SHA-256 is:
 
 ```text
 8416f8ca452cf1519dc0e55edb42fa34098ee5842ed8e7945182e2c3a2acfe08
