@@ -3,223 +3,130 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>कौटुंबिक वृक्ष (Family Tree) — Saved & Smooth</title>
+    <title>कौटुंबिक वृक्ष · Hierarchical Family Tree</title>
     <script src="https://d3js.org/d3.v7.min.js"></script>
     <style>
-        :root {
-            /* HIGH CONTRAST (Light Mode) */
-            --bg-color: #f8fafc;
-            --primary-color: #0f172a;
-            --accent-color: #1d4ed8;
-            --border-color: #0f172a; 
-            --card-bg: #ffffff;
-            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            
-            --focus-color: #15803d;      /* Forest Green */
-            --parent-color: #4b0082;     /* Indigo-Purple */
-            --spouse-color: #b91c1c;     /* Scarlet Crimson */
-            --sibling-color: #1d4ed8;    /* Sapphire Blue */
-            --child-color: #b45309;      /* Dark Amber Orange */
-            --unknown-color: #475569;    
-            --text-color: #0f172a;
-            --sublabel-color: #1e293b;
-            --line-color: #000000;       
-            --text-on-node: #ffffff;     
-        }
-
-        [data-theme="dark"] {
-            /* Contrast Adjusted Colors (Dark Theme) */
-            --bg-color: #020617;
-            --primary-color: #f8fafc;
-            --accent-color: #3b82f6;
-            --border-color: #cbd5e1;
-            --card-bg: #0f172a;
-            
-            --focus-color: #10b981;      
-            --parent-color: #c084fc;     
-            --spouse-color: #f43f5e;     
-            --sibling-color: #38bdf8;    
-            --child-color: #fbbf24;      
-            --unknown-color: #94a3b8;
-            --text-color: #f8fafc;
-            --sublabel-color: #cbd5e1;
-            --line-color: #94a3b8;
-            --text-on-node: #090d16;     
-        }
-
-        body {
-            font-family: var(--font-family);
-            background-color: var(--bg-color);
-            color: var(--text-color);
-            margin: 0;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            overflow-x: hidden;
-            transition: background-color 0.2s, color 0.2s;
-        }
-
-        h1 { margin: 0 0 5px 0; color: var(--primary-color); font-size: 28px; }
-        .view-info { font-style: italic; color: var(--sublabel-color); margin-bottom: 10px; font-size: 14px; }
-        
-        .controls { display: flex; gap: 10px; margin-bottom: 20px; z-index: 10; flex-wrap: wrap; justify-content: center; align-items: center; }
-        #search-input { padding: 8px 12px; border: 3px solid var(--border-color); border-radius: 4px; font-size: 14px; width: 220px; background-color: var(--card-bg); color: var(--text-color); font-weight: bold; }
-        
-        button { padding: 8px 16px; border: none; border-radius: 4px; background-color: var(--accent-color); color: white; cursor: pointer; font-weight: bold; transition: background-color 0.2s; }
-        button:hover { filter: brightness(0.85); }
-
-        .theme-toggle-btn {
-            background-color: var(--primary-color);
-            color: var(--bg-color);
-            border: 3px solid var(--border-color);
-        }
-
-        .main-container { display: flex; gap: 20px; width: 100%; max-width: 1400px; height: 75vh; }
-        
-        #graph-container {
-            flex: 2;
-            border: 3px solid var(--border-color);
-            border-radius: 8px;
-            background-color: var(--card-bg);
-            position: relative;
-            box-shadow: inset 0 0 10px rgba(0,0,0,0.1);
-            overflow: hidden;
-        }
-
-        .sidebar {
-            flex: 1;
-            max-width: 400px;
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-            height: 100%;
-        }
-
-        .panel {
-            background: var(--card-bg);
-            padding: 15px;
-            border-radius: 8px;
-            border: 3px solid var(--border-color);
-            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-        }
-
-        .panel h3 { margin-top: 0; margin-bottom: 10px; color: var(--primary-color); border-bottom: 3px solid var(--border-color); padding-bottom: 5px; }
-
-        .form-group { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
-        .form-group label { font-size: 12px; font-weight: bold; color: var(--primary-color); }
-        .form-group input, .form-group select { padding: 8px; border: 2px solid var(--border-color); border-radius: 4px; font-size: 13px; background-color: var(--bg-color); color: var(--text-color); font-weight: bold; }
-
-        #text-rep-area {
-            width: 100%;
-            height: 200px;
-            font-family: monospace;
-            font-size: 12px;
-            border: 3px solid var(--border-color);
-            border-radius: 4px;
-            padding: 8px;
-            resize: none;
-            background: var(--bg-color);
-            color: var(--text-color);
-            box-sizing: border-box;
-            font-weight: bold;
-        }
-
-        svg { width: 100%; height: 100%; }
-        .node { cursor: pointer; transition: stroke 0.2s, r 0.2s, filter 0.2s; }
-        .node:hover { filter: brightness(0.85); }
-        
-        .node-active { stroke: var(--primary-color) !important; stroke-width: 5px !important; }
-        
-        /* Font and Wrapping Optimization Inside Circles */
-        .node-label { font-size: 10px; font-weight: 800; pointer-events: none; text-anchor: middle; fill: var(--text-on-node) !important; }
-        .node-sublabel { font-size: 8px; fill: var(--text-on-node) !important; pointer-events: none; text-anchor: middle; font-weight: 600; opacity: 0.9; }
-        
-        .link { stroke: var(--line-color); stroke-opacity: 0.9; stroke-width: 3.5px; fill: none; }
-        .link-label { font-size: 11px; fill: var(--primary-color); pointer-events: none; text-anchor: middle; font-weight: 800; }
-
-        .zoom-controls { position: absolute; bottom: 15px; right: 15px; display: flex; flex-direction: column; gap: 5px; z-index: 10; }
-        .zoom-btn { width: 35px; height: 35px; border-radius: 50%; background-color: var(--card-bg); color: var(--text-color); border: 3px solid var(--border-color); font-weight: bold; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
-
-        .legend { position: absolute; bottom: 15px; left: 15px; background: var(--card-bg); padding: 10px; border-radius: 6px; border: 3px solid var(--border-color); font-size: 11px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; color: var(--text-color); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); font-weight: bold; }
-        .legend-item { display: flex; align-items: center; gap: 8px; }
-        .legend-color { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--border-color); }
-
-        .save-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%; max-width: 1400px; margin: -8px 0 16px; }
-        #save-status { flex-basis: 100%; text-align: center; font-size: 13px; color: var(--sublabel-color); min-height: 1.5em; }
-        #save-status[data-state="error"] { color: var(--spouse-color); font-weight: bold; }
-        .sidebar { overflow-y: auto; }
-        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+:root { color-scheme: light; --bg-color: #f5f7fa; --card-bg: #fff; --text-color: #172033; --muted: #475569; --border-color: #cbd5e1; --focus-color: #15803d; --person-bg: #fff; --person-border: #64748b; --line-color: #64748b; --error-color: #b91c1c; --font-family: 'Segoe UI', 'Kohinoor Devanagari', system-ui, sans-serif; }
+[data-theme="dark"] { color-scheme: dark; --bg-color: #0b1220; --card-bg: #111c2e; --text-color: #f1f5f9; --muted: #cbd5e1; --border-color: #475569; --focus-color: #166534; --person-bg: #1e293b; --person-border: #94a3b8; --line-color: #94a3b8; --error-color: #fda4af; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 24px; background: var(--bg-color); color: var(--text-color); font-family: var(--font-family); line-height: 1.5; }
+main { max-width: 1600px; margin: auto; }
+h1 { margin: 0 0 6px; font-size: 28px; font-weight: 650; }
+.view-info { color: var(--muted); font-size: 15px; margin-bottom: 18px; }
+.controls, .save-controls, .view-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 10px 0; }
+button, input, select, textarea { font: inherit; }
+button { min-height: 42px; padding: 8px 13px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--card-bg); color: var(--text-color); cursor: pointer; font-weight: 600; }
+button:hover { border-color: var(--focus-color); }
+button[aria-pressed="true"], button.primary { background: var(--focus-color); color: white; border-color: var(--focus-color); }
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid #b45309; outline-offset: 3px; }
+#search-input { width: min(340px, 100%); padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 6px; background: var(--card-bg); color: var(--text-color); }
+#search-matches { max-width: 100%; padding: 9px; background: var(--card-bg); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 6px; }
+#search-matches[hidden] { display: none; }
+.search-label { font-size: 14px; }
+#search-status, #save-status, .help { font-size: 13px; color: var(--muted); margin: 7px 0; }
+#save-status[data-state="error"] { color: var(--error-color); }
+.legend { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 22px; font-size: 13px; color: var(--muted); margin: 14px 0 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.legend-box { width: 21px; height: 15px; background: var(--focus-color); border-radius: 3px; display: inline-block; }
+.legend-line { width: 30px; border-top: 2px solid var(--line-color); display: inline-block; }
+.legend-line.sibling { border-top-style: dashed; }
+#graph-container { height: clamp(610px, 77vh, 940px); position: relative; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg); overflow: hidden; }
+svg { display: block; width: 100%; height: 100%; touch-action: none; }
+.person { cursor: pointer; outline: none; }
+.person-box { fill: var(--person-bg); stroke: var(--person-border); stroke-width: 1.5px; transition: fill .3s, stroke .3s; }
+.person.is-selected .person-box { fill: var(--focus-color); stroke: var(--focus-color); stroke-width: 2.5px; }
+.person:focus-visible .person-box { stroke: #b45309; stroke-width: 4px; stroke-dasharray: 5 3; }
+.person:hover .person-box { stroke-width: 3px; }
+.person text { pointer-events: none; text-anchor: middle; fill: var(--text-color); }
+.person.is-selected text { fill: white; }
+.node-label { font-size: 17px; font-weight: 600; }
+.node-sublabel { font-size: 13px; font-weight: 400; }
+.tree-link { stroke: var(--line-color); stroke-width: 1.5px; fill: none; }
+.tree-link.partner { stroke-width: 2px; }
+.tree-link.sibling, .tree-link.review-link { stroke-dasharray: 5 4; }
+.generation-label { fill: var(--muted); font-size: 12px; }
+.zoom-controls { position: absolute; bottom: 14px; right: 14px; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: calc(100% - 28px); }
+.zoom-controls button { min-width: 42px; background: var(--card-bg); box-shadow: 0 1px 5px #0001; }
+.data-notes { margin: 10px 0; color: var(--muted); font-size: 13px; }
+.data-notes[hidden] { display: none; }
+.data-notes summary { cursor: pointer; }
+.sidebar { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 18px; }
+.panel { padding: 18px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--card-bg); min-width: 0; }
+.panel h2 { font-size: 18px; margin: 0 0 14px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+.form-group label { font-size: 13px; color: var(--muted); }
+.form-group input, .form-group select { padding: 9px; min-width: 0; border: 1px solid var(--border-color); border-radius: 5px; background: var(--bg-color); color: var(--text-color); }
+.form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+#text-rep-area { width: 100%; height: 280px; padding: 10px; font-family: var(--font-family); font-size: 13px; resize: vertical; background: var(--bg-color); color: var(--text-color); border: 1px solid var(--border-color); border-radius: 5px; }
+@media (max-width: 720px) { body { padding: 12px; } .sidebar, .form-row { grid-template-columns: 1fr; } #graph-container { min-height: 540px; height: 73vh; } h1 { font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
     </style>
 </head>
 <body>
-
-    <h1>कौटुंबिक वृक्ष (Family Tree)</h1>
-    <div class="view-info" id="view-info">माहिती लोड होत आहे...</div>
-
-    <div class="controls">
-        <input type="text" id="search-input" placeholder="नाव शोधा (Search)..." onkeypress="handleKeyPress(event)">
-        <button onclick="searchPerson()">शोधा (Search)</button>
-        <button onclick="resetToInitial()">प्रारंभिक स्थिती (Home)</button>
-        <button onclick="toggleTheme()" class="theme-toggle-btn">🌗 गडद / फिकट (Dark / Light)</button>
+<main>
+    <h1>कौटुंबिक वृक्ष · Family Tree</h1>
+    <div class="view-info" id="view-info" aria-live="polite">Loading family tree…</div>
+    <div class="controls" role="search">
+        <label for="search-input" class="search-label">व्यक्ती शोधा · Find a person</label>
+        <input type="search" id="search-input" placeholder="मराठी किंवा English नाव…" autocomplete="off">
+        <button type="button" onclick="searchPerson()">शोधा · Search</button>
+        <button type="button" onclick="resetToInitial()">प्रारंभिक स्थिती · Home</button>
+        <button type="button" onclick="toggleTheme()">गडद / फिकट · Theme</button>
     </div>
-
+    <select id="search-matches" aria-label="Choose a matching family member" hidden></select>
+    <p id="search-status" role="status" aria-live="polite">Search by name to select a person and explore their branch.</p>
+    <div class="view-controls" aria-label="Family tree view">
+        <button type="button" id="branch-view-btn" aria-pressed="true" onclick="setTreeView('branch')">निवडलेली शाखा · Selected branch</button>
+        <button type="button" id="whole-view-btn" aria-pressed="false" onclick="setTreeView('whole')">संपूर्ण कुटुंब · Whole family</button>
+    </div>
+    <p id="tree-summary" class="help" role="status">Ancestors above, descendants below, and confirmed partners together.</p>
+    <div class="legend" aria-label="Family tree legend">
+        <span><i class="legend-box" aria-hidden="true"></i>Selected person</span>
+        <span><i class="legend-line" aria-hidden="true"></i>Partners beside each other; children connected below</span>
+        <span><i class="legend-line sibling" aria-hidden="true"></i>Recorded siblings with parents not recorded</span>
+    </div>
+    <div id="graph-container">
+        <svg id="canvas" role="group" aria-label="Hierarchical family tree. Each person can be selected." aria-describedby="graph-help"></svg>
+        <div class="zoom-controls" aria-label="Zoom controls">
+            <button type="button" onclick="zoomIn()" aria-label="Zoom in">+</button>
+            <button type="button" onclick="zoomOut()" aria-label="Zoom out">−</button>
+            <button type="button" onclick="fitTree()" aria-label="Fit the current tree view">Fit tree</button>
+            <button type="button" onclick="centerSelected()">Find selected</button>
+        </div>
+    </div>
+    <p class="help" id="graph-help">Selected branch shows the selected person’s ancestors, partner, and descendants. Whole family includes the other branches. Drag the background to pan; scroll or use + / − to zoom. Drag a person sideways to move their partner group without changing generations. Double-click restores its automatic position. Use Tab and Enter to select a person.</p>
+    <details class="data-notes" id="data-notes" hidden>
+        <summary id="data-notes-title">Relationship records to review</summary>
+        <ul id="data-notes-list"></ul>
+    </details>
     <div class="save-controls">
         <button type="button" onclick="saveTreeManually()">💾 जतन करा (Save)</button>
-        <button type="button" onclick="downloadSavedHtml()">⬇ HTML प्रत (Download saved HTML)</button>
-        <span id="save-status" role="status" aria-live="polite">Changes save automatically in this browser. Download HTML for a portable copy.</span>
+        <button type="button" onclick="downloadSavedHtml()">Download saved HTML</button>
     </div>
-
-    <div class="main-container">
-        <div id="graph-container">
-            <svg id="canvas"></svg>
-            <div class="legend">
-                <div class="legend-item"><div class="legend-color" style="background: var(--focus-color)"></div><strong>निवडलेली व्यक्ती (Selected)</strong></div>
-                <div class="legend-item"><div class="legend-color" style="background: var(--parent-color)"></div>आई / वडील (Parents)</div>
-                <div class="legend-item"><div class="legend-color" style="background: var(--spouse-color)"></div>पती / पत्नी (Spouses)</div>
-                <div class="legend-item"><div class="legend-color" style="background: var(--sibling-color)"></div>भाऊ / बहीण (Siblings)</div>
-                <div class="legend-item"><div class="legend-color" style="background: var(--child-color)"></div>मुलगा / मुलगी (Children)</div>
-            </div>
-            <div class="zoom-controls">
-                <button class="zoom-btn" onclick="zoomIn()">+</button>
-                <button class="zoom-btn" onclick="zoomOut()">-</button>
-            </div>
-        </div>
-
-        <div class="sidebar">
-            <div class="panel">
-                <h3>नवीन नातेवाईक जोडा (Add Node)</h3>
-                <div class="form-group">
-                    <label>निवडलेले नातेवाईक (Relative of):</label>
-                    <input type="text" id="add-target-name" readonly style="background:var(--bg-color); font-weight:bold;">
+    <p id="save-status" role="status" aria-live="polite">Changes save automatically in this browser. Download HTML for a portable copy.</p>
+    <div class="sidebar">
+        <section class="panel" aria-labelledby="add-heading">
+            <h2 id="add-heading">नवीन नातेवाईक जोडा · Add a relative</h2>
+            <form onsubmit="event.preventDefault(); addPerson();">
+                <div class="form-group"><label for="add-target-name">निवडलेली व्यक्ती · Relative of</label><input type="text" id="add-target-name" readonly></div>
+                <div class="form-row">
+                    <div class="form-group"><label for="add-mr-name">मराठी नाव · Marathi name</label><input type="text" id="add-mr-name" placeholder="उदा. सुधीर" required></div>
+                    <div class="form-group"><label for="add-en-name">इंग्रजी नाव · English name</label><input type="text" id="add-en-name" placeholder="e.g. Sudhir" required></div>
                 </div>
-                <div class="form-group">
-                    <label>मराठी नाव (Marathi Name):</label>
-                    <input type="text" id="add-mr-name" placeholder="उदा. सुधीर">
-                </div>
-                <div class="form-group">
-                    <label>इंग्रजी नाव (English Name):</label>
-                    <input type="text" id="add-en-name" placeholder="उदा. Sudhir">
-                </div>
-                <div class="form-group">
-                    <label>नाते संबंध (Relationship):</label>
-                    <select id="add-relationship">
-                        <option value="parent">आई / वडील (Parent)</option>
-                        <option value="spouse">पती / पत्नी (Spouse)</option>
-                        <option value="sibling">भाऊ / बहीण (Sibling)</option>
-                        <option value="child">मुलगा / मुलगी (Child)</option>
-                    </select>
-                </div>
-                <button onclick="addPerson()" style="width:100%; background-color:#16a34a;">जोडा (Add Person)</button>
-            </div>
-
-            <div class="panel" style="flex-grow: 1; display:flex; flex-direction:column;">
-                <h3>मजकूर रूपांतर (Text Representation)</h3>
-                <textarea id="text-rep-area" readonly></textarea>
-                <button onclick="generateTextRepresentation()" style="margin-top: 10px;">रूपांतर करा (Regenerate Text)</button>
-            </div>
-        </div>
+                <div class="form-group"><label for="add-relationship">नातेसंबंध · Relationship</label><select id="add-relationship">
+                    <option value="parent">आई / वडील · Parent</option><option value="spouse">पती / पत्नी · Spouse</option>
+                    <option value="sibling">भाऊ / बहीण · Sibling</option><option value="child">मुलगा / मुलगी · Child</option>
+                </select></div>
+                <button type="submit" class="primary">जोडा · Add person</button>
+            </form>
+        </section>
+        <section class="panel" aria-labelledby="text-heading">
+            <h2 id="text-heading">मजकूर रूपांतर · Family tree as text</h2>
+            <textarea id="text-rep-area" readonly aria-labelledby="text-heading"></textarea>
+            <button type="button" onclick="generateTextRepresentation()">Regenerate text</button>
+        </section>
     </div>
+</main>
 
     <script id="family-data" type="application/json">
 {
@@ -1513,6 +1420,7 @@ let familyData;
 let activePerspectiveId;
 let lastSavedAt = 0;
 let unreadableSavedData = false;
+let treeViewMode = 'branch';
 
 function normalizeFamilyData(data) {
     if (!data || typeof data !== 'object' || Array.isArray(data) || !Object.keys(data).length) {
@@ -1580,6 +1488,7 @@ function restoreSavedTree() {
     familyData = chosen.familyData;
     activePerspectiveId = Object.hasOwn(familyData, chosen.activePerspectiveId)
         ? chosen.activePerspectiveId : (Object.hasOwn(familyData, 'madhuri') ? 'madhuri' : Object.keys(familyData)[0]);
+    treeViewMode = chosen.viewMode === 'whole' ? 'whole' : 'branch';
     lastSavedAt = chosen.savedAt;
     document.documentElement.setAttribute('data-theme', chosen.theme === 'dark' ? 'dark' : 'light');
 }
@@ -1589,6 +1498,7 @@ function createSnapshot() {
         version: 1,
         savedAt: Math.max(Date.now(), lastSavedAt + 1),
         activePerspectiveId,
+        viewMode: treeViewMode,
         theme: document.documentElement.getAttribute('data-theme'),
         familyData
     };
@@ -1628,6 +1538,11 @@ function downloadSavedHtml() {
         const copy = document.documentElement.cloneNode(true);
         copy.querySelector('#family-data').textContent = serializeSnapshot(snapshot);
         copy.querySelector('#canvas').replaceChildren();
+        copy.querySelector('#search-matches').replaceChildren();
+        copy.querySelector('#search-matches').hidden = true;
+        copy.querySelector('#search-status').textContent = 'Search by name to explore a branch.';
+        copy.querySelector('#data-notes-list').replaceChildren();
+        copy.querySelector('#data-notes').hidden = true;
         copy.querySelector('#text-rep-area').textContent = '';
         copy.querySelector('#save-status').textContent = 'Family tree loaded from this saved HTML copy.';
         for (const id of ['search-input', 'add-mr-name', 'add-en-name', 'add-target-name']) {
@@ -1651,184 +1566,414 @@ function downloadSavedHtml() {
 restoreSavedTree();
 
     </script>
+    <script id="tree-model">
+const TREE_METRICS = { personWidth: 192, personHeight: 94, partnerGap: 24, siblingGap: 64, generationGap: 190, rootGap: 180 };
+
+function createFamilyModel(data) {
+    const ids = Object.keys(data);
+    const order = new Map(ids.map((id, index) => [id, index]));
+    const representatives = new Map(ids.map(id => [id, id]));
+    const find = id => {
+        let root = id;
+        while (representatives.get(root) !== root) root = representatives.get(root);
+        while (id !== root) { const next = representatives.get(id); representatives.set(id, root); id = next; }
+        return root;
+    };
+    const join = (a, b) => {
+        a = find(a); b = find(b);
+        if (a !== b) representatives.set(order.get(a) < order.get(b) ? b : a, order.get(a) < order.get(b) ? a : b);
+    };
+    const notes = [];
+    const partnerPairs = new Map();
+    for (const person of Object.values(data)) {
+        for (const partner of person.spouses || []) {
+            if (!data[partner] || partner === person.id) continue;
+            const pair = [person.id, partner].sort();
+            const key = JSON.stringify(pair);
+            if (partnerPairs.has(key)) continue;
+            const reciprocal = (data[partner].spouses || []).includes(person.id);
+            if (reciprocal) { join(person.id, partner); partnerPairs.set(key, pair); }
+            else notes.push(`${person.en} lists ${data[partner].en} as a spouse, but that record is not reciprocal. It is not drawn as a confirmed partnership.`);
+        }
+    }
+    const groups = new Map();
+    for (const id of ids) {
+        const root = find(id);
+        if (!groups.has(root)) groups.set(root, []);
+        groups.get(root).push(id);
+    }
+    const units = [...groups.values()].map(members => ({
+        id: 'family-unit:' + members[0], members, parents: new Set(), children: new Set(),
+        generation: 0, order: Math.min(...members.map(id => order.get(id)))
+    }));
+    const unitById = new Map(units.map(unit => [unit.id, unit]));
+    const unitForPerson = new Map(units.flatMap(unit => unit.members.map(id => [id, unit.id])));
+    const parentsByChild = new Map(ids.map(id => [id, new Set((data[id].parents || []).filter(parent => data[parent] && parent !== id))]));
+    for (const person of Object.values(data)) {
+        for (const child of person.children || []) if (data[child] && child !== person.id) parentsByChild.get(child).add(person.id);
+    }
+    for (const [child, parents] of parentsByChild) {
+        const childUnit = unitById.get(unitForPerson.get(child));
+        for (const parent of parents) {
+            const parentUnit = unitById.get(unitForPerson.get(parent));
+            if (parentUnit === childUnit) {
+                notes.push(`${data[parent].en} is recorded as both a partner and an ancestor in the same family group. Check this relationship.`);
+                continue;
+            }
+            childUnit.parents.add(parentUnit.id);
+            parentUnit.children.add(childUnit.id);
+        }
+    }
+    const remaining = new Map(units.map(unit => [unit.id, unit.parents.size]));
+    const ready = units.filter(unit => !unit.parents.size);
+    let visited = 0;
+    for (let index = 0; index < ready.length; index++) {
+        const unit = ready[index];
+        visited++;
+        for (const childId of unit.children) {
+            const child = unitById.get(childId);
+            child.generation = Math.max(child.generation, unit.generation + 1);
+            remaining.set(childId, remaining.get(childId) - 1);
+            if (remaining.get(childId) === 0) ready.push(child);
+        }
+    }
+    if (visited !== units.length) {
+        notes.push('Some parent records form a cycle. Those links are shown dashed rather than assigning an invented generation.');
+        units.filter(unit => remaining.get(unit.id) > 0).forEach(unit => { unit.generation = 0; });
+    }
+    return { data, ids, units, unitById, unitForPerson, parentsByChild, partnerPairs: [...partnerPairs.values()], notes };
+}
+
+function visibleFamilyUnits(model, focusId, mode) {
+    if (mode === 'whole') return new Set(model.units.map(unit => unit.id));
+    const selected = model.unitForPerson.get(focusId);
+    if (!selected) return new Set();
+    const visible = new Set();
+    function visit(start, direction) {
+        const seen = new Set();
+        const stack = [start];
+        while (stack.length) {
+            const id = stack.pop();
+            if (seen.has(id)) continue;
+            seen.add(id); visible.add(id);
+            for (const next of model.unitById.get(id)[direction]) stack.push(next);
+        }
+    }
+    // Follow ancestry and descendants separately: an ancestor's other children do not enter a focused branch.
+    visit(selected, 'parents');
+    visit(selected, 'children');
+    return visible;
+}
+
+function layoutFamilyModel(model, visible) {
+    const metrics = TREE_METRICS;
+    const units = model.units.filter(unit => visible.has(unit.id));
+    const children = new Map(units.map(unit => [unit.id, []]));
+    const roots = [];
+    for (const unit of units) {
+        const parents = [...unit.parents].map(id => model.unitById.get(id))
+            .filter(parent => visible.has(parent.id) && parent.generation < unit.generation)
+            .sort((a, b) => b.generation - a.generation || a.order - b.order);
+        if (parents.length) children.get(parents[0].id).push(unit);
+        else roots.push(unit);
+    }
+    for (const unit of units) {
+        const familyOrder = [...new Set(unit.members.flatMap(id => model.data[id].children || [])
+            .map(id => model.unitForPerson.get(id)))];
+        children.get(unit.id).sort((a, b) => {
+            const ai = familyOrder.indexOf(a.id), bi = familyOrder.indexOf(b.id);
+            return (ai < 0 ? Infinity : ai) - (bi < 0 ? Infinity : bi) || a.order - b.order;
+        });
+    }
+    const spans = new Map();
+    const ownWidth = unit => unit.members.length * metrics.personWidth + (unit.members.length - 1) * metrics.partnerGap;
+    function measure(unit) {
+        const list = children.get(unit.id);
+        const childWidth = list.reduce((sum, child) => sum + measure(child), 0) + Math.max(0, list.length - 1) * metrics.siblingGap;
+        const span = Math.max(ownWidth(unit), childWidth);
+        spans.set(unit.id, span);
+        return span;
+    }
+    roots.forEach(measure);
+    const positions = new Map();
+    const unitPositions = new Map();
+    function place(unit, left) {
+        const center = left + spans.get(unit.id) / 2;
+        const y = unit.generation * metrics.generationGap;
+        unitPositions.set(unit.id, { x: center, y });
+        const start = center - ownWidth(unit) / 2 + metrics.personWidth / 2;
+        unit.members.forEach((id, index) => positions.set(id, {
+            id, x: start + index * (metrics.personWidth + metrics.partnerGap), y,
+            generation: unit.generation, unitId: unit.id
+        }));
+        const list = children.get(unit.id);
+        const total = list.reduce((sum, child) => sum + spans.get(child.id), 0) + Math.max(0, list.length - 1) * metrics.siblingGap;
+        let childLeft = center - total / 2;
+        for (const child of list) { place(child, childLeft); childLeft += spans.get(child.id) + metrics.siblingGap; }
+    }
+    let offset = 0;
+    for (const root of roots.sort((a, b) => a.order - b.order)) {
+        place(root, offset);
+        offset += spans.get(root.id) + metrics.rootGap;
+    }
+    return { positions, unitPositions, roots, children };
+}
+
+function familyTreeGraph(model, focusId, mode) {
+    const visible = visibleFamilyUnits(model, focusId, mode);
+    const layout = layoutFamilyModel(model, visible);
+    const nodes = [...layout.positions.values()];
+    const visibleIds = new Set(nodes.map(node => node.id));
+    const families = new Map();
+    for (const [child, knownParents] of model.parentsByChild) {
+        if (!visibleIds.has(child)) continue;
+        const parents = [...knownParents].filter(id => visibleIds.has(id)).sort();
+        if (!parents.length) continue;
+        const key = JSON.stringify(parents);
+        if (!families.has(key)) families.set(key, { id: 'children:' + key, type: 'family', parents, children: [] });
+        families.get(key).children.push(child);
+    }
+    const partners = model.partnerPairs.filter(pair => pair.every(id => visibleIds.has(id)))
+        .map(pair => ({ id: 'partners:' + JSON.stringify(pair), type: 'partner', people: pair }));
+    const siblingTies = new Map();
+    for (const id of visibleIds) {
+        if (model.parentsByChild.get(id).size) continue;
+        for (const sibling of model.data[id].siblings || []) {
+            if (!visibleIds.has(sibling) || model.parentsByChild.get(sibling).size || model.unitForPerson.get(id) === model.unitForPerson.get(sibling)) continue;
+            const pair = [id, sibling].sort();
+            siblingTies.set(JSON.stringify(pair), { id: 'siblings:' + JSON.stringify(pair), type: 'sibling', people: pair });
+        }
+    }
+    return { nodes, links: [...partners, ...families.values(), ...siblingTies.values()], model, layout };
+}
+
+    </script>
     <script id="tree-app">
-const width = window.innerWidth * 0.6;
-const height = window.innerHeight * 0.75;
+const graphContainer = document.getElementById('graph-container');
+let width = graphContainer.clientWidth || Math.max(320, window.innerWidth - 48);
+let height = graphContainer.clientHeight || 720;
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const layoutNodes = new Map();
+const unitOffsets = new Map();
 let activeGraph = { nodes: [], links: [] };
 let hasRendered = false;
 const svg = d3.select('#canvas').attr('viewBox', [0, 0, width, height]);
-const linksGroup = svg.append('g').attr('class', 'links-layer');
-const nodesGroup = svg.append('g').attr('class', 'nodes-layer');
-const zoom = d3.zoom().scaleExtent([0.1, 3]).on('zoom', event => {
-    linksGroup.attr('transform', event.transform);
-    nodesGroup.attr('transform', event.transform);
-});
+const viewport = svg.append('g').attr('class', 'tree-viewport');
+const linksGroup = viewport.append('g').attr('class', 'links-layer');
+const generationGroup = viewport.append('g').attr('class', 'generations-layer').attr('aria-hidden', 'true');
+const nodesGroup = viewport.append('g').attr('class', 'nodes-layer');
+const zoom = d3.zoom().extent(() => [[0, 0], [width, height]]).scaleExtent([0.02, 3])
+    .interpolate(d3.interpolate).on('zoom', event => viewport.attr('transform', event.transform));
 svg.call(zoom).on('dblclick.zoom', null);
-
-// Solve the layout off screen, then animate to it instead of showing the initial physics burst.
-const simulation = d3.forceSimulation().stop()
-    .force('link', d3.forceLink().id(d => d.id).distance(160).strength(0.7))
-    .force('charge', d3.forceManyBody().strength(-600))
-    .force('center', d3.forceCenter(width / 2, height / 2))
-    .force('collision', d3.forceCollide().radius(85));
 
 function graphNode(id, relType) {
     let node = layoutNodes.get(id);
-    if (!node) {
-        node = { ...familyData[id] };
-        layoutNodes.set(id, node);
-    }
+    if (!node) { node = { ...familyData[id] }; layoutNodes.set(id, node); }
     node.relType = relType;
     return node;
 }
 
-function buildPerspectiveGraph(centerId) {
-    const center = familyData[centerId];
-    const nodes = new Map([[centerId, graphNode(centerId, 'self')]]);
-    const links = [];
-    const groups = [
-        ['parents', 'parent', 'आई / वडील'], ['spouses', 'spouse', 'पती / पत्नी'],
-        ['siblings', 'sibling', 'भाऊ / बहीण'], ['children', 'child', 'मुलगा / मुलगी']
-    ];
-    for (const [field, relType, label] of groups) {
-        for (const id of center[field]) {
-            if (!familyData[id]) continue;
-            nodes.set(id, graphNode(id, relType));
-            links.push({ source: field === 'parents' ? id : centerId,
-                target: field === 'parents' ? centerId : id, relation: label });
-        }
-    }
-    return { nodes: [...nodes.values()], links };
+function buildPerspectiveGraph(focusId) {
+    const graph = familyTreeGraph(createFamilyModel(familyData), focusId, treeViewMode);
+    graph.nodes = graph.nodes.map(position => {
+        const node = graphNode(position.id, position.id === focusId ? 'self' : 'relative');
+        Object.assign(node, position);
+        node.x += unitOffsets.get(`${treeViewMode}:${node.unitId}`) || 0;
+        return node;
+    });
+    graph.nodeById = new Map(graph.nodes.map(node => [node.id, node]));
+    graph.links = graph.links.map(link => ({ ...link,
+        people: link.people?.map(id => graph.nodeById.get(id)),
+        parents: link.parents?.map(id => graph.nodeById.get(id)),
+        children: link.children?.map(id => graph.nodeById.get(id))
+    }));
+    return graph;
 }
 
-function wrapText(selection, maxWidth) {
-    selection.each(function () {
-        const text = d3.select(this);
-        const words = text.text().split(/\s+/);
-        const y = text.attr('y');
-        let line = [];
-        let lineNumber = 0;
-        let span = text.text(null).append('tspan').attr('x', 0).attr('y', y).attr('dy', '0em');
-        for (const word of words) {
-            line.push(word);
-            span.text(line.join(' '));
-            if (line.length > 1 && span.node().getComputedTextLength() > maxWidth) {
-                line.pop();
-                span.text(line.join(' '));
-                line = [word];
-                span = text.append('tspan').attr('x', 0).attr('y', y)
-                    .attr('dy', (++lineNumber * 1.1) + 'em').text(word);
-            }
+function wrapPersonLabel(element, value, maxLines, firstY, lineHeight) {
+    const text = d3.select(element);
+    const maxWidth = TREE_METRICS.personWidth - 22;
+    const measure = value => { text.text(value); return element.getComputedTextLength(); };
+    const characters = value => typeof Intl.Segmenter === 'function'
+        ? [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)].map(item => item.segment) : Array.from(value);
+    const lines = [];
+    let current = '';
+    for (const word of String(value).trim().split(/\s+/)) {
+        const candidate = current ? current + ' ' + word : word;
+        if (measure(candidate) <= maxWidth) { current = candidate; continue; }
+        if (current) { lines.push(current); current = ''; }
+        for (const character of characters(word)) {
+            if (current && measure(current + character) > maxWidth) { lines.push(current); current = ''; }
+            current += character;
         }
+    }
+    if (current) lines.push(current);
+    const shown = lines.slice(0, maxLines);
+    if (lines.length > maxLines) {
+        const last = characters(shown[maxLines - 1]);
+        while (last.length && measure(last.join('') + '…') > maxWidth) last.pop();
+        shown[maxLines - 1] = last.join('') + '…';
+    }
+    text.text(null);
+    shown.forEach((line, index) => text.append('tspan').attr('x', 0).attr('y', firstY + index * lineHeight).text(line));
+}
+
+function refreshNames(selection = nodesGroup.selectAll('.person')) {
+    selection.each(function (node) {
+        const person = d3.select(this);
+        wrapPersonLabel(person.select('.node-label').node(), node.mr, 2, -16, 20);
+        wrapPersonLabel(person.select('.node-sublabel').node(), node.en, 2, 23, 16);
     });
 }
 
-function getNodeFill(node) {
-    const variable = { self: 'focus', parent: 'parent', spouse: 'spouse', sibling: 'sibling', child: 'child' }[node.relType] || 'unknown';
-    return getComputedStyle(document.documentElement).getPropertyValue(`--${variable}-color`).trim();
+function stopTreeTransition() {
+    nodesGroup.selectAll('*').interrupt('tree');
+    linksGroup.selectAll('*').interrupt('tree');
+    svg.interrupt('camera');
 }
 
-function stopPerspectiveTransition() {
-    nodesGroup.selectAll('*').interrupt('perspective');
-    linksGroup.selectAll('*').interrupt('perspective');
-    for (const node of layoutNodes.values()) {
-        if (Number.isFinite(node.drawX)) {
-            node.x = node.drawX;
-            node.y = node.drawY;
-        }
+function linkPath(link) {
+    const halfWidth = TREE_METRICS.personWidth / 2;
+    const halfHeight = TREE_METRICS.personHeight / 2;
+    if (link.type === 'partner') {
+        const [a, b] = [...link.people].sort((a, b) => a.drawX - b.drawX);
+        return `M${a.drawX + halfWidth},${a.drawY}H${b.drawX - halfWidth}`;
     }
+    if (link.type === 'sibling') {
+        const [a, b] = link.people;
+        const y = Math.min(a.drawY, b.drawY) - halfHeight - 35;
+        return `M${a.drawX},${a.drawY - halfHeight}V${y}H${b.drawX}V${b.drawY - halfHeight}`;
+    }
+    const parents = link.parents;
+    const children = link.children;
+    const lowestParent = Math.max(...parents.map(node => node.drawY));
+    const childTop = Math.min(...children.map(node => node.drawY - halfHeight));
+    const parentX = (Math.min(...parents.map(node => node.drawX)) + Math.max(...parents.map(node => node.drawX))) / 2;
+    if (childTop <= lowestParent + halfHeight) {
+        return children.map(child => `M${parentX},${lowestParent + halfHeight}C${parentX},${lowestParent + halfHeight + 40} ${child.drawX},${child.drawY - halfHeight - 40} ${child.drawX},${child.drawY - halfHeight}`).join('');
+    }
+    const sameUnitPair = parents.length === 2 && parents[0].unitId === parents[1].unitId &&
+        activeGraph.model.unitById.get(parents[0].unitId).members.length === 2 && parents[0].drawY === parents[1].drawY;
+    let startY;
+    let path = '';
+    if (sameUnitPair) startY = lowestParent;
+    else {
+        startY = lowestParent + halfHeight + 16;
+        path += parents.map(parent => `M${parent.drawX},${parent.drawY + halfHeight}V${startY}`).join('');
+        path += `M${Math.min(...parents.map(node => node.drawX))},${startY}H${Math.max(...parents.map(node => node.drawX))}`;
+    }
+    const barY = startY + (childTop - startY) * 0.6;
+    const xs = [parentX, ...children.map(node => node.drawX)];
+    path += `M${parentX},${startY}V${barY}M${Math.min(...xs)},${barY}H${Math.max(...xs)}`;
+    path += children.map(child => `M${child.drawX},${barY}V${child.drawY - halfHeight}`).join('');
+    return path;
 }
 
-function drawLink(selection) {
-    selection.select('line')
-        .attr('x1', d => d.source.drawX).attr('y1', d => d.source.drawY)
-        .attr('x2', d => d.target.drawX).attr('y2', d => d.target.drawY);
-    selection.select('text')
-        .attr('x', d => (d.source.drawX + d.target.drawX) / 2)
-        .attr('y', d => (d.source.drawY + d.target.drawY) / 2 - 5);
+function drawLinks(selection = linksGroup.selectAll('.link-group')) {
+    selection.select('path').attr('d', linkPath);
+}
+
+function cameraTo(transform, duration) {
+    svg.interrupt('camera');
+    const ms = motionPreference.matches ? 0 : duration;
+    if (ms) svg.transition('camera').duration(ms).ease(d3.easeCubicInOut).call(zoom.transform, transform);
+    else svg.call(zoom.transform, transform);
+}
+
+function fitTree(duration = 650) {
+    if (!activeGraph.nodes.length) return;
+    const nodes = activeGraph.nodes;
+    const left = Math.min(...nodes.map(node => node.x)) - TREE_METRICS.personWidth / 2 - 120;
+    const right = Math.max(...nodes.map(node => node.x)) + TREE_METRICS.personWidth / 2 + 40;
+    const top = Math.min(...nodes.map(node => node.y)) - TREE_METRICS.personHeight / 2 - 75;
+    const bottom = Math.max(...nodes.map(node => node.y)) + TREE_METRICS.personHeight / 2 + 90;
+    const scale = Math.max(0.02, Math.min(1.15, width / (right - left), height / (bottom - top)));
+    cameraTo(d3.zoomIdentity.translate(width / 2 - (left + right) * scale / 2, height / 2 - (top + bottom) * scale / 2).scale(scale), duration);
+}
+
+function centerSelected(duration = 950) {
+    const node = activeGraph.nodeById?.get(activePerspectiveId);
+    if (!node) return;
+    const current = d3.zoomTransform(svg.node());
+    const scale = Math.max(0.8, current.k);
+    cameraTo(d3.zoomIdentity.translate(width / 2 - node.x * scale, height / 2 - node.y * scale).scale(scale), duration);
+}
+
+function showModelNotes(notes) {
+    const details = document.getElementById('data-notes');
+    details.hidden = notes.length === 0;
+    document.getElementById('data-notes-title').textContent = `${notes.length} relationship ${notes.length === 1 ? 'record' : 'records'} to review`;
+    const list = document.getElementById('data-notes-list');
+    list.replaceChildren();
+    notes.forEach(note => { const item = document.createElement('li'); item.textContent = note; list.appendChild(item); });
 }
 
 function update(focusId, { animate = true, persist = true, force = false } = {}) {
-    if (!familyData[focusId] || (hasRendered && focusId === activePerspectiveId && !force)) return;
-    stopPerspectiveTransition();
+    if (!familyData[focusId]) return;
+    if (hasRendered && focusId === activePerspectiveId && !force) { centerSelected(); return; }
+    stopTreeTransition();
     activePerspectiveId = focusId;
-    const focus = familyData[focusId];
-    document.getElementById('view-info').innerText = `सध्याची दृष्टी: ${focus.mr} (${focus.en}) आणि जवळचे नातेवाईक`;
-    document.getElementById('add-target-name').value = `${focus.mr} (${focus.en})`;
-    const anchor = layoutNodes.get(focusId);
-    const originX = anchor?.drawX ?? width / 2;
-    const originY = anchor?.drawY ?? height / 2;
+    const selected = familyData[focusId];
+    document.getElementById('view-info').textContent = `Selected: ${selected.mr} · ${selected.en}`;
+    document.getElementById('add-target-name').value = `${selected.mr} (${selected.en})`;
+    const originX = layoutNodes.get(focusId)?.drawX;
     const graph = buildPerspectiveGraph(focusId);
-    graph.nodes.forEach((node, index) => {
-        if (!Number.isFinite(node.x)) {
-            const angle = index * 2.399963;
-            node.x = originX + Math.cos(angle) * 150;
-            node.y = originY + Math.sin(angle) * 150;
-        }
-        node.drawX ??= node.x;
-        node.drawY ??= node.y;
-        node.vx = 0;
-        node.vy = 0;
-    });
-    // Clear old links before changing nodes; old endpoints may no longer be visible.
-    simulation.force('link').links([]);
-    simulation.nodes(graph.nodes);
-    simulation.force('link').links(graph.links);
-    simulation.alpha(1).alphaTarget(0).tick(220);
+    graph.nodes.forEach(node => { node.drawX ??= hasRendered && Number.isFinite(originX) ? originX : node.x; node.drawY ??= node.y; });
     activeGraph = graph;
-    const duration = animate && hasRendered && !motionPreference.matches ? 950 : 0;
-    const transition = d3.transition('perspective').duration(duration).ease(d3.easeCubicInOut);
-
-    const node = nodesGroup.selectAll('.node-group').data(graph.nodes, d => d.id);
-    node.exit().style('pointer-events', 'none').transition(transition).style('opacity', 0).remove();
-    const entered = node.enter().append('g').attr('class', 'node-group').style('opacity', 0)
-        .attr('transform', d => `translate(${d.drawX},${d.drawY})`)
-        .on('click', (event, d) => { if (!event.defaultPrevented) update(d.id); })
-        .on('dblclick', (event, d) => {
-            d.fx = null;
-            d.fy = null;
-            update(activePerspectiveId, { force: true });
-        })
-        .call(d3.drag().clickDistance(4).subject((event, d) => ({ x: d.drawX, y: d.drawY }))
+    const duration = hasRendered && animate && !motionPreference.matches ? 950 : 0;
+    const transition = d3.transition('tree').duration(duration).ease(d3.easeCubicInOut);
+    const node = nodesGroup.selectAll('.person').data(graph.nodes, node => node.id);
+    node.exit().attr('tabindex', -1).attr('aria-hidden', 'true').style('pointer-events', 'none')
+        .transition(transition).style('opacity', 0).remove();
+    const entered = node.enter().append('g').attr('class', 'person').attr('role', 'button').style('opacity', 0)
+        .attr('transform', node => `translate(${node.drawX},${node.drawY})`)
+        .on('click', (event, node) => { if (!event.defaultPrevented) update(node.id); })
+        .on('keydown', (event, node) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); update(node.id); } })
+        .on('dblclick', (event, node) => { unitOffsets.delete(`${treeViewMode}:${node.unitId}`); update(activePerspectiveId, { force: true }); })
+        .call(d3.drag().clickDistance(4).subject((event, node) => ({ x: node.drawX, y: node.drawY }))
             .on('start', dragstarted).on('drag', dragged).on('end', dragended));
-    entered.append('circle').attr('r', 58).attr('class', 'node')
-        .attr('stroke', 'var(--border-color)').attr('stroke-width', 2.5).attr('fill', getNodeFill);
-    entered.append('text').attr('class', 'node-label').attr('y', -14);
-    entered.append('text').attr('class', 'node-sublabel').attr('y', 10);
-    const allNodes = entered.merge(node).style('pointer-events', null);
-    allNodes.select('.node-label').text(d => d.mr).call(wrapText, 80);
-    allNodes.select('.node-sublabel').text(d => d.en).call(wrapText, 80);
-    allNodes.select('circle').interrupt('color').transition(transition).attr('fill', getNodeFill);
-    allNodes.transition(transition).style('opacity', 1).tween('position', function (d) {
-        const interpolateX = d3.interpolateNumber(d.drawX, d.x);
-        const interpolateY = d3.interpolateNumber(d.drawY, d.y);
-        return time => {
-            d.drawX = interpolateX(time);
-            d.drawY = interpolateY(time);
-            this.setAttribute('transform', `translate(${d.drawX},${d.drawY})`);
-        };
+    entered.append('title');
+    entered.append('rect').attr('class', 'person-box').attr('x', -TREE_METRICS.personWidth / 2).attr('y', -TREE_METRICS.personHeight / 2)
+        .attr('width', TREE_METRICS.personWidth).attr('height', TREE_METRICS.personHeight).attr('rx', 5).attr('vector-effect', 'non-scaling-stroke');
+    entered.append('text').attr('class', 'node-label').attr('lang', 'mr');
+    entered.append('text').attr('class', 'node-sublabel').attr('lang', 'en');
+    const allNodes = entered.merge(node).classed('is-selected', node => node.id === focusId)
+        .attr('data-person-id', node => node.id).attr('data-generation', node => node.generation)
+        .attr('tabindex', 0).attr('aria-hidden', null).style('pointer-events', null)
+        .attr('aria-pressed', node => String(node.id === focusId))
+        .attr('aria-label', node => `${node.mr}; ${node.en}; generation ${node.generation + 1}`);
+    allNodes.select('title').text(node => `${node.mr}\n${node.en}\nGeneration ${node.generation + 1}`);
+    refreshNames(allNodes);
+    allNodes.transition(transition).style('opacity', 1).tween('position', function (node) {
+        const ix = d3.interpolateNumber(node.drawX, node.x), iy = d3.interpolateNumber(node.drawY, node.y);
+        return time => { node.drawX = ix(time); node.drawY = iy(time); this.setAttribute('transform', `translate(${node.drawX},${node.drawY})`); };
     });
-
-    const linkKey = d => `${d.source.id || d.source}-${d.target.id || d.target}`;
-    const link = linksGroup.selectAll('.link-group').data(graph.links, linkKey);
-    link.exit().transition(transition).style('opacity', 0).tween('endpoints', function () {
-        const selection = d3.select(this);
-        return () => drawLink(selection);
-    }).remove();
-    const linkEnter = link.enter().append('g').attr('class', 'link-group').style('opacity', 0);
-    linkEnter.append('line').attr('class', 'link');
-    linkEnter.append('text').attr('class', 'link-label');
+    const link = linksGroup.selectAll('.link-group').data(graph.links, link => link.id);
+    link.exit().transition(transition).style('opacity', 0).remove();
+    const linkEnter = link.enter().append('g').attr('class', 'link-group').style('opacity', 0).attr('aria-hidden', 'true');
+    linkEnter.append('path').attr('vector-effect', 'non-scaling-stroke');
+    linkEnter.append('title');
     const allLinks = linkEnter.merge(link);
-    allLinks.select('text').text(d => d.relation);
-    drawLink(linkEnter);
-    allLinks.transition(transition).style('opacity', 1).tween('endpoints', function () {
-        const selection = d3.select(this);
-        return () => drawLink(selection);
-    });
+    allLinks.select('path').attr('class', link => `tree-link ${link.type}`)
+        .classed('review-link', link => link.type === 'family' && Math.max(...link.parents.map(parent => parent.y)) >= Math.min(...link.children.map(child => child.y)));
+    allLinks.select('title').text(link => link.type === 'partner' ? `Partners: ${link.people.map(node => node.en).join(' and ')}`
+        : link.type === 'sibling' ? `Recorded siblings: ${link.people.map(node => node.en).join(' and ')}. Their parents are not recorded.`
+        : `Parents: ${link.parents.map(node => node.en).join(', ')}\nChildren: ${link.children.map(node => node.en).join(', ')}`);
+    drawLinks(linkEnter);
+    allLinks.transition(transition).style('opacity', 1).tween('connections', function () { const selection = d3.select(this); return () => drawLinks(selection); });
+    const levels = [...new Set(graph.nodes.map(node => node.generation))].sort((a, b) => a - b);
+    const labelX = Math.min(...graph.nodes.map(node => node.x)) - TREE_METRICS.personWidth / 2 - 100;
+    generationGroup.selectAll('text').data(levels, level => level).join('text').attr('class', 'generation-label')
+        .attr('x', labelX).attr('y', level => level * TREE_METRICS.generationGap + 4).text(level => `पिढी ${level + 1}`);
+    document.getElementById('branch-view-btn').setAttribute('aria-pressed', String(treeViewMode === 'branch'));
+    document.getElementById('whole-view-btn').setAttribute('aria-pressed', String(treeViewMode === 'whole'));
+    document.getElementById('tree-summary').textContent = `${treeViewMode === 'whole' ? 'Whole family' : 'Selected branch'}: ${graph.nodes.length} of ${Object.keys(familyData).length} people · ${levels.length} generations. ${treeViewMode === 'whole' ? 'Zoom in or choose Selected branch to read individual names.' : 'Ancestors above; partners together; descendants below.'}`;
+    showModelNotes(graph.model.notes);
+    const wasRendered = hasRendered;
     hasRendered = true;
     generateTextRepresentation();
+    if (treeViewMode === 'whole' && wasRendered && !force) centerSelected(duration);
+    else fitTree(duration);
     if (persist) saveFamilyTree();
 }
 
@@ -1879,6 +2024,8 @@ function addPerson() {
     update(activePerspectiveId, { force: true });
 }
 
+
+
         function generateTextRepresentation() {
             let output = "=== कौटुंबिक वृक्ष (Family Tree Text View) ===\n\n";
             const visited = new Set();
@@ -1920,62 +2067,97 @@ function addPerson() {
 
 
 
+
+
 function toggleTheme() {
-    const theme = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
-    document.documentElement.setAttribute('data-theme', theme);
-    nodesGroup.selectAll('circle').interrupt('perspective').interrupt('color')
-        .transition('color').duration(motionPreference.matches ? 0 : 350).attr('fill', getNodeFill);
+    document.documentElement.setAttribute('data-theme', document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
     saveFamilyTree();
 }
 
 function dragstarted(event, node) {
-    stopPerspectiveTransition();
-    const visible = new Set(activeGraph.nodes.map(d => d.id));
-    nodesGroup.selectAll('.node-group').filter(d => !visible.has(d.id)).remove();
-    linksGroup.selectAll('.link-group').filter(d => !activeGraph.links.includes(d)).remove();
-    nodesGroup.selectAll('.node-group').style('opacity', 1);
-    linksGroup.selectAll('.link-group').style('opacity', 1);
-    node.dragOrigin = { x: node.drawX, y: node.drawY, fx: node.fx ?? null, fy: node.fy ?? null };
+    node.dragOrigin = { x: node.drawX, offset: unitOffsets.get(`${treeViewMode}:${node.unitId}`) || 0 };
     node.didDrag = false;
 }
 
 function dragged(event, node) {
-    if (node.dragOrigin && Math.hypot(event.x - node.dragOrigin.x, event.y - node.dragOrigin.y) >= 4) {
+    if (!node.didDrag && node.dragOrigin && Math.abs(event.x - node.dragOrigin.x) >= 4) {
+        stopTreeTransition();
+        const visible = new Set(activeGraph.nodes.map(node => node.id));
+        nodesGroup.selectAll('.person').filter(node => !visible.has(node.id)).remove();
+        const linkIds = new Set(activeGraph.links.map(link => link.id));
+        linksGroup.selectAll('.link-group').filter(link => !linkIds.has(link.id)).remove();
+        nodesGroup.selectAll('.person').style('opacity', 1);
+        linksGroup.selectAll('.link-group').style('opacity', 1);
+        node.dragOrigin.members = activeGraph.nodes.filter(person => person.unitId === node.unitId)
+            .map(person => ({ person, x: person.drawX }));
         node.didDrag = true;
     }
     if (!node.didDrag) return;
-    node.x = node.drawX = node.fx = event.x;
-    node.y = node.drawY = node.fy = event.y;
-    nodesGroup.selectAll('.node-group').attr('transform', d => `translate(${d.drawX},${d.drawY})`);
-    drawLink(linksGroup.selectAll('.link-group'));
+    const dx = event.x - node.dragOrigin.x;
+    unitOffsets.set(`${treeViewMode}:${node.unitId}`, node.dragOrigin.offset + dx);
+    node.dragOrigin.members.forEach(({ person, x }) => { person.x = person.drawX = x + dx; });
+    nodesGroup.selectAll('.person').attr('transform', node => `translate(${node.drawX},${node.drawY})`);
+    drawLinks();
 }
 
 function dragended(event, node) {
-    if (node.didDrag) dragged(event, node);
-    else if (node.dragOrigin) {
-        node.fx = node.dragOrigin.fx;
-        node.fy = node.dragOrigin.fy;
-    }
+    if (node.didDrag) { dragged(event, node); update(activePerspectiveId, { force: true }); }
     delete node.dragOrigin;
 }
 
 function searchPerson() {
-    const query = document.getElementById('search-input').value.toLowerCase().trim();
-    if (!query) return;
-    const person = Object.values(familyData).find(d => d.mr.toLowerCase().includes(query) || d.en.toLowerCase().includes(query));
-    if (person) update(person.id);
+    const query = document.getElementById('search-input').value.normalize('NFC').toLocaleLowerCase().trim();
+    const select = document.getElementById('search-matches');
+    select.replaceChildren(); select.hidden = true;
+    if (!query) { document.getElementById('search-status').textContent = 'Enter a Marathi or English name.'; return; }
+    const matches = Object.values(familyData).filter(person => `${person.mr} ${person.en}`.normalize('NFC').toLocaleLowerCase().includes(query));
+    if (matches.length === 1) { selectSearchResult(matches[0].id); return; }
+    if (!matches.length) { document.getElementById('search-status').textContent = 'No matching family members. Try part of a name.'; return; }
+    const placeholder = document.createElement('option'); placeholder.value = ''; placeholder.textContent = 'Choose a matching family member…'; select.appendChild(placeholder);
+    matches.forEach(person => {
+        const option = document.createElement('option'); option.value = person.id;
+        const context = person.parents.length ? 'Parents: ' + person.parents.map(id => familyData[id].en).join(', ')
+            : person.spouses.length ? 'Spouse: ' + person.spouses.map(id => familyData[id].en).join(', ') : 'Family member';
+        option.textContent = `${person.mr} / ${person.en} — ${context}`; select.appendChild(option);
+    });
+    select.hidden = false; select.focus();
+    document.getElementById('search-status').textContent = `${matches.length} matches. Choose one using the list.`;
 }
 
-function handleKeyPress(event) { if (event.key === 'Enter') searchPerson(); }
+function selectSearchResult(id) {
+    if (!familyData[id]) return;
+    update(id, { force: true });
+    document.getElementById('search-status').textContent = `Selected ${familyData[id].mr} / ${familyData[id].en}.`;
+    document.getElementById('search-matches').hidden = true;
+    if (treeViewMode === 'whole') centerSelected();
+}
+
+function handleKeyPress(event) { if (event.key === 'Enter') { event.preventDefault(); searchPerson(); } }
+
+function setTreeView(mode) {
+    if (!['branch', 'whole'].includes(mode)) return;
+    treeViewMode = mode;
+    update(activePerspectiveId, { force: true });
+}
 
 function resetToInitial() {
+    treeViewMode = 'branch'; unitOffsets.clear();
     document.getElementById('search-input').value = '';
-    layoutNodes.forEach(node => { node.fx = null; node.fy = null; });
+    document.getElementById('search-matches').hidden = true;
+    document.getElementById('search-status').textContent = 'Search by name to explore another branch.';
     update('madhuri', { force: true });
 }
 
-function zoomIn() { svg.transition().duration(motionPreference.matches ? 0 : 400).call(zoom.scaleBy, 1.2); }
-function zoomOut() { svg.transition().duration(motionPreference.matches ? 0 : 400).call(zoom.scaleBy, 0.8); }
+function zoomIn() { svg.interrupt('camera').transition('camera').duration(motionPreference.matches ? 0 : 400).call(zoom.scaleBy, 1.2); }
+function zoomOut() { svg.interrupt('camera').transition('camera').duration(motionPreference.matches ? 0 : 400).call(zoom.scaleBy, 0.8); }
+
+document.getElementById('search-input').addEventListener('keydown', handleKeyPress);
+document.getElementById('search-matches').addEventListener('change', event => selectSearchResult(event.target.value));
+if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+    if (!graphContainer.clientWidth || !graphContainer.clientHeight || (width === graphContainer.clientWidth && height === graphContainer.clientHeight)) return;
+    width = graphContainer.clientWidth; height = graphContainer.clientHeight;
+    svg.attr('viewBox', [0, 0, width, height]); fitTree(0);
+}).observe(graphContainer);
 
 update(activePerspectiveId, { animate: false, persist: false });
 
