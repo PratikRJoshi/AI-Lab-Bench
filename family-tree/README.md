@@ -18,6 +18,7 @@ An internet connection is needed to load D3 v7 from `d3js.org`.
 - Each opening and the Home button start on गणपतराव (Ganpatrao), even when a saved copy last selected someone else. Saved relatives and theme still restore.
 - Larger bilingual labels, wrapping to two lines per language. Long names use an ellipsis; hover over a circle to see the full name.
 - Pale relationship fills, matching coloured outlines, and a thicker green outline for the selected person. Dark mode uses muted dark fills and light text.
+- Spouses use yellow and children use teal, with matching legend markers in both themes.
 - Evenly spaced relatives around the selected person. The ring expands for larger families; the graph automatically fits the available space when the selection changes.
 - Lines stop outside circles. Settled layouts have no overlapping nodes, crossing edges, or edges passing through unrelated nodes. Duplicate relationships share one line; self references do not create loops. Family records are preserved.
 - Relationship text appears in line tooltips and the legend below the graph, clear of names and connecting lines.
