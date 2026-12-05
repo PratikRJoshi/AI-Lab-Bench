@@ -94,6 +94,9 @@
         
         #graph-container {
             flex: 2;
+            min-width: 0;
+            display: flex;
+            flex-direction: column;
             border: 1px solid var(--graph-border);
             border-radius: 8px;
             background-color: var(--card-bg);
@@ -140,7 +143,8 @@
             font-weight: bold;
         }
 
-        svg { width: 100%; height: 100%; }
+        .graph-viewport { flex: 1; min-height: 0; position: relative; }
+        svg { display: block; width: 100%; height: 100%; }
         .node { cursor: pointer; transition: filter 0.2s; }
         .node-group:hover .node { filter: brightness(0.96); }
         
@@ -150,14 +154,13 @@
         .node-label { font-size: 14px; font-weight: 600; pointer-events: none; text-anchor: middle; fill: var(--text-on-node); }
         .node-sublabel { font-size: 12px; fill: var(--text-on-node); pointer-events: none; text-anchor: middle; font-weight: 400; }
         
-        .link { stroke: var(--line-color); stroke-width: 1.5px; fill: none; vector-effect: non-scaling-stroke; }
-        .link-label { font-size: 11px; fill: var(--sublabel-color); pointer-events: none; text-anchor: middle; font-weight: 400; paint-order: stroke; stroke: var(--card-bg); stroke-width: 4px; stroke-linejoin: round; }
+        .link { stroke: var(--line-color); stroke-width: 1.5px; fill: none; }
 
         .zoom-controls { position: absolute; bottom: 15px; right: 15px; display: flex; flex-direction: column; gap: 5px; z-index: 10; }
         .zoom-btn { width: 35px; height: 35px; border-radius: 50%; background-color: var(--card-bg); color: var(--text-color); border: 3px solid var(--border-color); font-weight: bold; font-size: 18px; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); }
 
-        .legend { position: absolute; bottom: 15px; left: 15px; background: var(--card-bg); padding: 10px 12px; border-radius: 6px; border: 1px solid var(--graph-border); font-size: 11px; display: flex; flex-direction: column; gap: 7px; pointer-events: none; color: var(--text-color); box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06); font-weight: 400; }
-        .legend-heading { font-weight: 600; color: var(--sublabel-color); }
+        .legend { background: var(--card-bg); padding: 10px 12px; border-top: 1px solid var(--graph-border); font-size: 11px; display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--text-color); font-weight: 400; }
+        .legend-heading { flex-basis: 100%; font-weight: 600; color: var(--sublabel-color); }
         .legend-item { display: flex; align-items: center; gap: 8px; }
         .legend-color { width: 12px; height: 12px; flex-shrink: 0; border-radius: 50%; border: 1.5px solid; }
         .legend-color-selected { border-width: 3px; width: 9px; height: 9px; }
@@ -189,7 +192,13 @@
 
     <div class="main-container">
         <div id="graph-container">
-            <svg id="canvas"></svg>
+            <div class="graph-viewport">
+                <svg id="canvas"></svg>
+                <div class="zoom-controls">
+                    <button class="zoom-btn" onclick="zoomIn()" aria-label="Zoom in">+</button>
+                    <button class="zoom-btn" onclick="zoomOut()" aria-label="Zoom out">-</button>
+                </div>
+            </div>
             <div class="legend">
                 <div class="legend-heading">निवडलेल्या व्यक्तीशी नाते (Relative to selection)</div>
                 <div class="legend-item"><div class="legend-color legend-color-selected" style="background: var(--focus-color); border-color: var(--focus-stroke)"></div><strong>निवडलेली व्यक्ती (Selected)</strong></div>
@@ -197,10 +206,6 @@
                 <div class="legend-item"><div class="legend-color" style="background: var(--spouse-color); border-color: var(--spouse-stroke)"></div>पती / पत्नी (Spouses)</div>
                 <div class="legend-item"><div class="legend-color" style="background: var(--sibling-color); border-color: var(--sibling-stroke)"></div>भाऊ / बहीण (Siblings)</div>
                 <div class="legend-item"><div class="legend-color" style="background: var(--child-color); border-color: var(--child-stroke)"></div>मुलगा / मुलगी (Children)</div>
-            </div>
-            <div class="zoom-controls">
-                <button class="zoom-btn" onclick="zoomIn()">+</button>
-                <button class="zoom-btn" onclick="zoomOut()">-</button>
             </div>
         </div>
 
@@ -243,7 +248,7 @@
 {
   "version": 1,
   "savedAt": 0,
-  "activePerspectiveId": "madhuri",
+  "activePerspectiveId": "ganpatrao",
   "theme": "light",
   "familyData": {
     "ganpatrao": {
@@ -1525,6 +1530,7 @@
     </script>
     <script id="tree-state">
 const STORAGE_KEY = 'family-tree-ganpatrao-narayan-v1';
+const START_PERSON_ID = 'ganpatrao';
 const RELATION_FIELDS = ['parents', 'spouses', 'siblings', 'children'];
 const embeddedState = JSON.parse(document.getElementById('family-data').textContent);
 let familyData;
@@ -1575,6 +1581,10 @@ function setSaveStatus(message, isError = false) {
     status.dataset.state = isError ? 'error' : 'saved';
 }
 
+function startingPersonId() {
+    return Object.hasOwn(familyData, START_PERSON_ID) ? START_PERSON_ID : Object.keys(familyData)[0];
+}
+
 function restoreSavedTree() {
     let chosen = validateSnapshot(embeddedState);
     try {
@@ -1596,8 +1606,8 @@ function restoreSavedTree() {
         }
     }
     familyData = chosen.familyData;
-    activePerspectiveId = Object.hasOwn(familyData, chosen.activePerspectiveId)
-        ? chosen.activePerspectiveId : (Object.hasOwn(familyData, 'madhuri') ? 'madhuri' : Object.keys(familyData)[0]);
+    // Restore family edits and theme, but every new session starts with Ganpatrao.
+    activePerspectiveId = startingPersonId();
     lastSavedAt = chosen.savedAt;
     document.documentElement.setAttribute('data-theme', chosen.theme === 'dark' ? 'dark' : 'light');
 }
@@ -1670,13 +1680,12 @@ restoreSavedTree();
 
     </script>
     <script id="tree-app">
-const width = window.innerWidth * 0.6;
-const height = window.innerHeight * 0.75;
 const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
 const layoutNodes = new Map();
+const perspectiveOrder = new Map();
 let activeGraph = { nodes: [], links: [] };
 let hasRendered = false;
-const svg = d3.select('#canvas').attr('viewBox', [0, 0, width, height]);
+const svg = d3.select('#canvas').attr('viewBox', [-320, -320, 640, 640]);
 const linksGroup = svg.append('g').attr('class', 'links-layer');
 const nodesGroup = svg.append('g').attr('class', 'nodes-layer');
 const zoom = d3.zoom().scaleExtent([0.1, 3]).on('zoom', event => {
@@ -1684,13 +1693,6 @@ const zoom = d3.zoom().scaleExtent([0.1, 3]).on('zoom', event => {
     nodesGroup.attr('transform', event.transform);
 });
 svg.call(zoom).on('dblclick.zoom', null);
-
-// Solve the layout off screen, then animate to it instead of showing the initial physics burst.
-const simulation = d3.forceSimulation().stop()
-    .force('link', d3.forceLink().id(d => d.id).distance(160).strength(0.7))
-    .force('charge', d3.forceManyBody().strength(-600))
-    .force('center', d3.forceCenter(width / 2, height / 2))
-    .force('collision', d3.forceCollide().radius(85));
 
 function graphNode(id, relType) {
     let node = layoutNodes.get(id);
@@ -1705,20 +1707,59 @@ function graphNode(id, relType) {
 function buildPerspectiveGraph(centerId) {
     const center = familyData[centerId];
     const nodes = new Map([[centerId, graphNode(centerId, 'self')]]);
-    const links = [];
+    const links = new Map();
     const groups = [
         ['parents', 'parent', 'आई / वडील'], ['spouses', 'spouse', 'पती / पत्नी'],
         ['siblings', 'sibling', 'भाऊ / बहीण'], ['children', 'child', 'मुलगा / मुलगी']
     ];
     for (const [field, relType, label] of groups) {
         for (const id of center[field]) {
-            if (!familyData[id]) continue;
+            if (id === centerId || !familyData[id]) continue;
             nodes.set(id, graphNode(id, relType));
-            links.push({ source: field === 'parents' ? id : centerId,
+            if (links.has(id)) links.get(id).relation += ' · ' + label;
+            else links.set(id, { source: field === 'parents' ? id : centerId,
                 target: field === 'parents' ? centerId : id, relation: label });
         }
     }
-    return { nodes: [...nodes.values()], links };
+    const order = new Map((perspectiveOrder.get(centerId) || []).map((id, index) => [id, index]));
+    const relatives = [...nodes.values()].slice(1).sort((a, b) => (order.get(a.id) ?? order.size) - (order.get(b.id) ?? order.size));
+    return { nodes: [nodes.get(centerId), ...relatives], links: [...links.values()] };
+}
+
+function layoutPerspectiveGraph(graph) {
+    const center = graph.nodes[0];
+    const relatives = graph.nodes.slice(1);
+    const nodeById = new Map(graph.nodes.map(node => [node.id, node]));
+    // A star has a crossing-free embedding: one centre and a sufficiently spaced ring.
+    // Adjacent circle centres are at least 152 units apart (116 diameter + 36 gap).
+    const radius = relatives.length > 1 ? Math.max(220, 152 / (2 * Math.sin(Math.PI / relatives.length))) : 220;
+    center.x = center.y = 0;
+    relatives.forEach((node, index) => {
+        const angle = -Math.PI / 2 + index * 2 * Math.PI / relatives.length;
+        node.x = Math.cos(angle) * radius;
+        node.y = Math.sin(angle) * radius;
+    });
+    for (const link of graph.links) {
+        link.source = nodeById.get(link.source.id || link.source);
+        link.target = nodeById.get(link.target.id || link.target);
+    }
+    const extent = (relatives.length ? radius : 0) + 82;
+    graph.viewBox = [-extent, -extent, extent * 2, extent * 2];
+    return graph;
+}
+
+function linkEndpoints(link) {
+    const sourceX = link.source.drawX ?? link.source.x;
+    const sourceY = link.source.drawY ?? link.source.y;
+    const targetX = link.target.drawX ?? link.target.x;
+    const targetY = link.target.drawY ?? link.target.y;
+    const dx = targetX - sourceX;
+    const dy = targetY - sourceY;
+    const distance = Math.hypot(dx, dy);
+    // Stop four units outside each 58-unit circle; collapse the line when too close.
+    const inset = distance ? Math.min(62, distance / 2) / distance : 0;
+    return { x1: sourceX + dx * inset, y1: sourceY + dy * inset,
+        x2: targetX - dx * inset, y2: targetY - dy * inset };
 }
 
 function fitNameLines(value, measure, maxWidth) {
@@ -1778,6 +1819,7 @@ function getNodeFill(node) { return getNodeColor(node, 'color'); }
 function getNodeStroke(node) { return getNodeColor(node, 'stroke'); }
 
 function stopPerspectiveTransition() {
+    svg.interrupt().interrupt('framing');
     nodesGroup.selectAll('*').interrupt('perspective');
     linksGroup.selectAll('*').interrupt('perspective');
     for (const node of layoutNodes.values()) {
@@ -1789,12 +1831,10 @@ function stopPerspectiveTransition() {
 }
 
 function drawLink(selection) {
-    selection.select('line')
-        .attr('x1', d => d.source.drawX).attr('y1', d => d.source.drawY)
-        .attr('x2', d => d.target.drawX).attr('y2', d => d.target.drawY);
-    selection.select('text')
-        .attr('x', d => (d.source.drawX + d.target.drawX) / 2)
-        .attr('y', d => (d.source.drawY + d.target.drawY) / 2 - 5);
+    selection.select('line').each(function (link) {
+        const endpoints = linkEndpoints(link);
+        for (const [name, value] of Object.entries(endpoints)) this.setAttribute(name, value);
+    });
 }
 
 function update(focusId, { animate = true, persist = true, force = false } = {}) {
@@ -1805,8 +1845,8 @@ function update(focusId, { animate = true, persist = true, force = false } = {})
     document.getElementById('view-info').innerText = `सध्याची दृष्टी: ${focus.mr} (${focus.en}) आणि जवळचे नातेवाईक`;
     document.getElementById('add-target-name').value = `${focus.mr} (${focus.en})`;
     const anchor = layoutNodes.get(focusId);
-    const originX = anchor?.drawX ?? width / 2;
-    const originY = anchor?.drawY ?? height / 2;
+    const originX = anchor?.drawX ?? 0;
+    const originY = anchor?.drawY ?? 0;
     const graph = buildPerspectiveGraph(focusId);
     graph.nodes.forEach((node, index) => {
         if (!Number.isFinite(node.x)) {
@@ -1816,26 +1856,21 @@ function update(focusId, { animate = true, persist = true, force = false } = {})
         }
         node.drawX ??= node.x;
         node.drawY ??= node.y;
-        node.vx = 0;
-        node.vy = 0;
     });
-    // Clear old links before changing nodes; old endpoints may no longer be visible.
-    simulation.force('link').links([]);
-    simulation.nodes(graph.nodes);
-    simulation.force('link').links(graph.links);
-    simulation.alpha(1).alphaTarget(0).tick(220);
+    layoutPerspectiveGraph(graph);
     activeGraph = graph;
     const duration = animate && hasRendered && !motionPreference.matches ? 950 : 0;
     const transition = d3.transition('perspective').duration(duration).ease(d3.easeCubicInOut);
+    svg.call(zoom.transform, d3.zoomIdentity);
+    svg.transition('framing').duration(duration).ease(d3.easeCubicInOut).attr('viewBox', graph.viewBox);
 
     const node = nodesGroup.selectAll('.node-group').data(graph.nodes, d => d.id);
     node.exit().style('pointer-events', 'none').transition(transition).style('opacity', 0).remove();
     const entered = node.enter().append('g').attr('class', 'node-group').style('opacity', 0)
         .attr('transform', d => `translate(${d.drawX},${d.drawY})`)
         .on('click', (event, d) => { if (!event.defaultPrevented) update(d.id); })
-        .on('dblclick', (event, d) => {
-            d.fx = null;
-            d.fy = null;
+        .on('dblclick', () => {
+            perspectiveOrder.delete(activePerspectiveId);
             update(activePerspectiveId, { force: true });
         })
         .call(d3.drag().clickDistance(4).subject((event, d) => ({ x: d.drawX, y: d.drawY }))
@@ -1869,9 +1904,10 @@ function update(focusId, { animate = true, persist = true, force = false } = {})
     }).remove();
     const linkEnter = link.enter().append('g').attr('class', 'link-group').style('opacity', 0);
     linkEnter.append('line').attr('class', 'link');
-    linkEnter.append('text').attr('class', 'link-label');
+    linkEnter.append('title');
     const allLinks = linkEnter.merge(link);
-    allLinks.select('text').text(d => d.relation);
+    // Relationship text stays in the legend and tooltips, clear of the graph's spokes.
+    allLinks.select('title').text(d => d.relation);
     drawLink(linkEnter);
     allLinks.transition(transition).style('opacity', 1).tween('endpoints', function () {
         const selection = d3.select(this);
@@ -1981,32 +2017,37 @@ function toggleTheme() {
 }
 
 function dragstarted(event, node) {
-    stopPerspectiveTransition();
-    const visible = new Set(activeGraph.nodes.map(d => d.id));
-    nodesGroup.selectAll('.node-group').filter(d => !visible.has(d.id)).remove();
-    linksGroup.selectAll('.link-group').filter(d => !activeGraph.links.includes(d)).remove();
-    nodesGroup.selectAll('.node-group').style('opacity', 1);
-    linksGroup.selectAll('.link-group').style('opacity', 1);
-    node.dragOrigin = { x: node.drawX, y: node.drawY, fx: node.fx ?? null, fy: node.fy ?? null };
+    node.dragOrigin = { x: node.drawX, y: node.drawY };
     node.didDrag = false;
 }
 
 function dragged(event, node) {
-    if (node.dragOrigin && Math.hypot(event.x - node.dragOrigin.x, event.y - node.dragOrigin.y) >= 4) {
+    if (!node.didDrag && node.dragOrigin && Math.hypot(event.x - node.dragOrigin.x, event.y - node.dragOrigin.y) >= 4) {
+        // A plain click must not strand an in-progress animation at an unsafe layout.
+        stopPerspectiveTransition();
+        const visible = new Set(activeGraph.nodes.map(d => d.id));
+        nodesGroup.selectAll('.node-group').filter(d => !visible.has(d.id)).remove();
+        linksGroup.selectAll('.link-group').filter(d => !activeGraph.links.includes(d)).remove();
+        nodesGroup.selectAll('.node-group').style('opacity', 1);
+        linksGroup.selectAll('.link-group').style('opacity', 1);
         node.didDrag = true;
     }
     if (!node.didDrag) return;
-    node.x = node.drawX = node.fx = event.x;
-    node.y = node.drawY = node.fy = event.y;
+    node.x = node.drawX = event.x;
+    node.y = node.drawY = event.y;
     nodesGroup.selectAll('.node-group').attr('transform', d => `translate(${d.drawX},${d.drawY})`);
     drawLink(linksGroup.selectAll('.link-group'));
 }
 
 function dragended(event, node) {
-    if (node.didDrag) dragged(event, node);
-    else if (node.dragOrigin) {
-        node.fx = node.dragOrigin.fx;
-        node.fy = node.dragOrigin.fy;
+    if (node.didDrag) {
+        dragged(event, node);
+        const center = activeGraph.nodes[0];
+        if (node.id !== center.id) {
+            const angle = relative => (Math.atan2(relative.drawY - center.drawY, relative.drawX - center.drawX) + Math.PI * 2.5) % (Math.PI * 2);
+            perspectiveOrder.set(center.id, activeGraph.nodes.slice(1).sort((a, b) => angle(a) - angle(b)).map(relative => relative.id));
+        }
+        update(activePerspectiveId, { force: true });
     }
     delete node.dragOrigin;
 }
@@ -2022,8 +2063,8 @@ function handleKeyPress(event) { if (event.key === 'Enter') searchPerson(); }
 
 function resetToInitial() {
     document.getElementById('search-input').value = '';
-    layoutNodes.forEach(node => { node.fx = null; node.fy = null; });
-    update('madhuri', { force: true });
+    perspectiveOrder.clear();
+    update(startingPersonId(), { force: true });
 }
 
 function zoomIn() { svg.transition().duration(motionPreference.matches ? 0 : 400).call(zoom.scaleBy, 1.2); }

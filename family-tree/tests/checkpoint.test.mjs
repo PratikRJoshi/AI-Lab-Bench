@@ -44,12 +44,12 @@ function test(name, fn) {
 test('Initial load retains all 80 people and safely fills absent relationship lists', () => {
     const page = setup();
     assert.equal(page.run('Object.keys(familyData).length'), 80);
-    assert.equal(page.run('activePerspectiveId'), 'madhuri');
+    assert.equal(page.run('activePerspectiveId'), 'ganpatrao');
     assert.equal(page.run('Array.isArray(familyData.ashwini.siblings)'), true);
     assert.equal(page.saved(), null);
 });
 
-test('Saved additions, reciprocal links, selected person, and theme survive a new page session', () => {
+test('Saved additions and theme survive, while a new session always opens on Ganpatrao', () => {
     const page = setup();
     page.run(`familyData.test = { id: 'test', mr: 'चाचणी', en: 'Test', parents: ['pratik'], spouses: [], siblings: [], children: [] };
         familyData.pratik.children.push('test'); activePerspectiveId = 'test';
@@ -58,7 +58,7 @@ test('Saved additions, reciprocal links, selected person, and theme survive a ne
     assert.equal(reloaded.run('Object.keys(familyData).length'), 81);
     assert.equal(reloaded.run('familyData.test.mr'), 'चाचणी');
     assert.equal(reloaded.run('familyData.pratik.children.includes("test")'), true);
-    assert.equal(reloaded.run('activePerspectiveId'), 'test');
+    assert.equal(reloaded.run('activePerspectiveId'), 'ganpatrao');
     assert.equal(reloaded.document.documentElement.theme, 'dark');
     assert.match(reloaded.status().textContent, /restored/);
 });
@@ -103,13 +103,19 @@ test('A downloaded snapshot wins over an older browser save, including on a diff
     const portable = structuredClone(embedded);
     portable.savedAt = 2000;
     portable.activePerspectiveId = 'pratik';
+    portable.familyData.pratik.en = 'Portable name';
     const older = structuredClone(embedded);
     older.savedAt = 1000;
     older.activePerspectiveId = 'tanvi';
-    assert.equal(setup({ embeddedOverride: portable, raw: JSON.stringify(older) }).run('activePerspectiveId'), 'pratik');
-    assert.equal(setup({ embeddedOverride: portable }).run('activePerspectiveId'), 'pratik');
+    older.familyData.pratik.en = 'Browser name';
+    const fromPortable = setup({ embeddedOverride: portable, raw: JSON.stringify(older) });
+    assert.equal(fromPortable.run('activePerspectiveId'), 'ganpatrao');
+    assert.equal(fromPortable.run('familyData.pratik.en'), 'Portable name');
+    assert.equal(setup({ embeddedOverride: portable }).run('activePerspectiveId'), 'ganpatrao');
     older.savedAt = 3000;
-    assert.equal(setup({ embeddedOverride: portable, raw: JSON.stringify(older) }).run('activePerspectiveId'), 'tanvi');
+    const fromBrowser = setup({ embeddedOverride: portable, raw: JSON.stringify(older) });
+    assert.equal(fromBrowser.run('activePerspectiveId'), 'ganpatrao');
+    assert.equal(fromBrowser.run('familyData.pratik.en'), 'Browser name');
 });
 
 test('Portable data cannot accidentally close its script tag when a name contains HTML', () => {
@@ -124,14 +130,100 @@ function setupAppLogic() {
     const selection = new Proxy({}, { get: () => () => selection });
     page.sandbox.selection = selection;
     page.sandbox.d3 = { select: () => selection };
-    // Exercise the real data and event functions without launching a browser or a force renderer.
+    // Exercise the real data, geometry and event functions without launching a browser.
     const functions = appCode.slice(appCode.indexOf('function graphNode('), appCode.lastIndexOf('\nupdate(activePerspectiveId,'));
-    page.run(`const layoutNodes = new Map(); let activeGraph = { nodes: [], links: [] };
-        const nodesGroup = selection; const linksGroup = selection;`);
+    page.run(`const layoutNodes = new Map(); const perspectiveOrder = new Map();
+        let activeGraph = { nodes: [], links: [] };
+        const nodesGroup = selection; const linksGroup = selection; const svg = selection;`);
     vm.runInContext(functions, page.sandbox);
     page.run('update = () => saveFamilyTree();');
     return page;
 }
+
+function pointSegmentDistance(point, start, end) {
+    const dx = end.x - start.x, dy = end.y - start.y;
+    const lengthSquared = dx * dx + dy * dy;
+    const ratio = lengthSquared ? Math.max(0, Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared)) : 0;
+    return Math.hypot(point.x - start.x - ratio * dx, point.y - start.y - ratio * dy);
+}
+
+function segmentsIntersect(a, b, c, d) {
+    const turn = (p, q, r) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+    if (turn(a, b, c) * turn(a, b, d) < 0 && turn(c, d, a) * turn(c, d, b) < 0) return true;
+    return Math.min(pointSegmentDistance(a, c, d), pointSegmentDistance(b, c, d),
+        pointSegmentDistance(c, a, b), pointSegmentDistance(d, a, b)) < 1e-7;
+}
+
+function assertNoIntersections(graph, page) {
+    graph.nodes.forEach(node => { node.drawX = node.x; node.drawY = node.y; });
+    for (let i = 0; i < graph.nodes.length; i++) {
+        const node = graph.nodes[i];
+        assert.ok(Number.isFinite(node.x) && Number.isFinite(node.y));
+        for (const other of graph.nodes.slice(i + 1)) {
+            assert.ok(Math.hypot(node.x - other.x, node.y - other.y) > 120, `Nodes overlap: ${node.id}, ${other.id}`);
+        }
+        const [x, y, width, height] = graph.viewBox;
+        assert.ok(node.x - 60 >= x && node.x + 60 <= x + width && node.y - 60 >= y && node.y + 60 <= y + height);
+    }
+    const segments = graph.links.map(link => {
+        page.sandbox.checkedLink = link;
+        const endpoints = page.run('linkEndpoints(checkedLink)');
+        const start = { x: endpoints.x1, y: endpoints.y1 }, end = { x: endpoints.x2, y: endpoints.y2 };
+        assert.ok(Math.hypot(start.x - end.x, start.y - end.y) > 0);
+        assert.ok(Math.hypot(start.x - link.source.x, start.y - link.source.y) >= 61.99);
+        assert.ok(Math.hypot(end.x - link.target.x, end.y - link.target.y) >= 61.99);
+        for (const node of graph.nodes) {
+            if (node.id === link.source.id || node.id === link.target.id) continue;
+            assert.ok(pointSegmentDistance(node, start, end) > 60, `Edge passes through ${node.id}`);
+        }
+        return [start, end];
+    });
+    for (let i = 0; i < segments.length; i++) for (let j = i + 1; j < segments.length; j++) {
+        assert.equal(segmentsIntersect(...segments[i], ...segments[j]), false, 'Edges intersect');
+    }
+}
+
+test('Every person has a settled layout with no node overlaps, edge crossings or edges through nodes', () => {
+    const page = setupAppLogic();
+    for (const id of Object.keys(embedded.familyData)) {
+        page.sandbox.focusId = id;
+        const graph = page.run('layoutPerspectiveGraph(buildPerspectiveGraph(focusId))');
+        assert.equal(graph.nodes[0].id, id);
+        assert.equal(graph.links.length, graph.nodes.length - 1);
+        assertNoIntersections(graph, page);
+    }
+});
+
+test('Singletons, pairs and dense families expand without intersections', () => {
+    const page = setupAppLogic();
+    for (const count of [0, 1, 2, 20, 80, 200]) {
+        page.sandbox.denseGraph = { nodes: Array.from({ length: count + 1 }, (_, index) => ({ id: 'person-' + index })),
+            links: Array.from({ length: count }, (_, index) => ({ source: 'person-0', target: 'person-' + (index + 1) })) };
+        assertNoIntersections(page.run('layoutPerspectiveGraph(denseGraph)'), page);
+    }
+});
+
+test('Duplicate relationships share one edge and self references do not create loops', () => {
+    const page = setupAppLogic();
+    const before = page.run('buildPerspectiveGraph("ganpatrao").links.length');
+    const graph = page.run(`familyData.ganpatrao.siblings.push('saraswati');
+        familyData.ganpatrao.spouses.push('ganpatrao');
+        layoutPerspectiveGraph(buildPerspectiveGraph('ganpatrao'));`);
+    assert.equal(graph.links.length, before);
+    assert.ok(graph.links.some(link => link.relation.includes(' · ')));
+    assertNoIntersections(graph, page);
+});
+
+test('Home returns to Ganpatrao and a standalone tree missing him opens safely', () => {
+    const page = setupAppLogic();
+    page.run(`let homePerson; update = id => { homePerson = id; };
+        activePerspectiveId = 'pratik'; perspectiveOrder.set('pratik', ['tanvi']); resetToInitial();`);
+    assert.equal(page.run('homePerson'), 'ganpatrao');
+    assert.equal(page.run('perspectiveOrder.size'), 0);
+    const standalone = structuredClone(embedded);
+    standalone.familyData = { only: { id: 'only', mr: 'एक', en: 'Only', parents: [], spouses: [], siblings: [], children: [] } };
+    assert.equal(setup({ embeddedOverride: standalone }).run('activePerspectiveId'), 'only');
+});
 
 test('Short names remain complete and long bilingual names fit at most two lines', () => {
     const page = setupAppLogic();
@@ -192,31 +284,34 @@ for (const relationship of ['parent', 'spouse', 'sibling', 'child']) {
         const snapshot = JSON.parse(page.saved());
         const newPerson = Object.values(snapshot.familyData).find(person => person.en === 'New Person');
         const inverse = { parent: 'children', spouse: 'spouses', sibling: 'siblings', child: 'parents' }[relationship];
-        assert.ok(newPerson[inverse].includes('madhuri'));
+        assert.ok(newPerson[inverse].includes('ganpatrao'));
         const reload = setup({ raw: page.saved() });
         assert.equal(reload.run('Object.keys(familyData).length'), 81);
-        if (relationship === 'spouse') assert.deepEqual(newPerson.children, ['tanvi', 'pratik']);
+        if (relationship === 'spouse') assert.deepEqual(newPerson.children, embedded.familyData.ganpatrao.children);
     });
 }
 
-test('Moving between family views reuses node positions and dragged pins', () => {
+test('Moving between family views reuses drawn positions for gradual transitions', () => {
     const page = setupAppLogic();
     assert.equal(page.run(`const first = buildPerspectiveGraph('madhuri');
         const pratikNode = first.nodes.find(node => node.id === 'pratik');
-        pratikNode.drawX = 123; pratikNode.drawY = 456; pratikNode.fx = 123;
+        pratikNode.drawX = 123; pratikNode.drawY = 456;
         buildPerspectiveGraph('pratik').nodes.find(node => node.id === 'pratik') === pratikNode;`), true);
     assert.equal(page.run('layoutNodes.get("pratik").drawX'), 123);
-    assert.equal(page.run('layoutNodes.get("pratik").fx'), 123);
 });
 
-test('A click does not pin a node; an actual drag does', () => {
+test('Clicks preserve positions, while dropping a node records a safe ring order', () => {
     const page = setupAppLogic();
-    page.run(`const dragNode = { id: 'pratik', drawX: 100, drawY: 200, fx: null, fy: null };
+    page.run(`activeGraph = layoutPerspectiveGraph(buildPerspectiveGraph(activePerspectiveId));
+        activeGraph.nodes.forEach(node => { node.drawX = node.x; node.drawY = node.y; });
+        const dragNode = activeGraph.nodes[1];
+        const clickPosition = [dragNode.drawX, dragNode.drawY];
         dragstarted({}, dragNode); dragended({x:100,y:200}, dragNode);`);
-    assert.equal(page.run('dragNode.fx'), null);
+    assert.equal(page.run('perspectiveOrder.size'), 0);
+    assert.equal(page.run('dragNode.drawX === clickPosition[0] && dragNode.drawY === clickPosition[1]'), true);
     page.run('dragstarted({}, dragNode); dragged({x:140,y:240}, dragNode); dragended({x:140,y:240}, dragNode);');
-    assert.equal(page.run('dragNode.fx'), 140);
-    assert.equal(page.run('dragNode.drawY'), 240);
+    assert.ok(page.run('perspectiveOrder.get(activePerspectiveId).includes(dragNode.id)'));
+    assertNoIntersections(page.run('layoutPerspectiveGraph(buildPerspectiveGraph(activePerspectiveId))'), page);
 });
 
 test('The delivered HTML retains bilingual names and includes the save controls', () => {
@@ -267,7 +362,7 @@ test('The delivered HTML retains bilingual names and includes the save controls'
         const snapshot = JSON.parse(downloaded.match(/<script id="family-data" type="application\/json">([\s\S]*?)<\/script>/)[1]);
         const reopened = setup({ embeddedOverride: snapshot });
         assert.equal(reopened.run('familyData.portable_test.en'), 'Portable Test');
-        assert.equal(reopened.run('activePerspectiveId'), 'portable_test');
+        assert.equal(reopened.run('activePerspectiveId'), 'ganpatrao');
         assert.equal(reopened.run('Object.keys(familyData).length'), 81);
     });
 }
