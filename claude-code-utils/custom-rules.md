@@ -9,7 +9,7 @@ Install these before relying on the rules below.
 |---|---|---|
 | `layman` | PR review-comment replies, debugging responses | This repo: symlink `skills/layman` → `~/.claude/skills/layman` |
 | `code-walkthrough` | Significant-change learning pass | This repo: symlink `skills/code-walkthrough` → `~/.claude/skills/code-walkthrough` |
-| `review` | Auto-review after PR create/update | Local clone of `mattpocock-skills`: symlink `skills/in-progress/review` → `~/.claude/skills/review` |
+| `mattpocock-skills:code-review` | Auto-review after PR create/update | `/plugin install mattpocock-skills@claude-plugins-official` (same plugin as `grilling`) |
 | `mattpocock-skills:grilling` | Significant-change learning pass | `/plugin install mattpocock-skills@claude-plugins-official` |
 | `i-have-adhd:i-have-adhd` | Debugging responses (next steps) | `/plugin marketplace add ayghri/i-have-adhd`, then `/plugin install i-have-adhd@i-have-adhd`. User-invoked only. |
 
@@ -20,7 +20,7 @@ Install these before relying on the rules below.
 - **Use dropdown for choice questions:** When a question has a small, well-defined set of answers (yes/no, or 2–4 clear options like commit/push confirmations, "which approach"), present them via `AskUserQuestion` (clickable buttons) instead of asking me to type. Skip only when the answer is truly open-ended or I've explicitly asked to type.
 - **PR review-comment replies use `layman`:** Every reply to a PR review comment must use the `layman` skill (plain English, ≤60 words, jargon-free) — even when layman is otherwise off for the session.
 - **SFCI plugin / MCP recovery:** If any SFCI plugins or MCP servers hit issues, automatically try to fix them — restart the AI suite as the first step.
-- **Auto-review after PR create/update:** After creating a new PR or updating an existing PR, always run the `/review` skill automatically.
+- **Auto-review after PR create/update:** After creating a new PR or updating an existing PR, always run the `/mattpocock-skills:code-review` skill automatically.
 - **Evidence/validation tracker pages:** When asked for an HTML page to track testing or validation of a change, start from `templates/evidence-tracker-template.html` in this repo (`~/Salesforce/AI-Lab-Bench/claude-code-utils/`): an overview table with anchor links, one status-colored card per step, checks with short tags, and evidence as short labeled rows with stable IDs (E4.1…). Put on-hold routes in a collapsed `<details>`. Keep updating the same file and reopen it in the browser.
 - **Debugging error responses:** Whenever I share an error message, stack trace, Splunk logs, or PagerDuty/Slack messages to debug an error, structure the reply in this order:
   1. **What the error is** — plain-English explanation using the `layman` skill.

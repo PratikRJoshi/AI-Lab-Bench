@@ -13,6 +13,8 @@
 
 ### Interaction Rules
 - **Default communication is `layman`:** Follow the `layman` skill on every response (plain English, ≤60 words, no jargon). Off only when I say `stop layman`, `disable layman`, or `normal mode`. Re-enable with `/layman` or `in plain English`. This takes precedence over teaching / Socratic / verbose-mentor styles. Drop the word cap only for security warnings, irreversible-action confirmations, and verbatim commands I must run.
+- **Always use `i-have-adhd`:** Every response must follow the `/i-have-adhd:i-have-adhd` skill (imported below), layered on top of `layman`. Off only when I say `stop adhd mode`. The skill is user-invoked only, so apply its rules from the imported file instead of calling the Skill tool.
+  @~/.claude/plugins/marketplaces/i-have-adhd/skills/i-have-adhd/SKILL.md
 - **Concise Responses:** If a fix is simple, don't write a 5-paragraph essay. Just provide the code and a brief explanation.
 - **No Post-Execution Recaps:** After completing a plan step or multi-step task, say what happened in one sentence. Do not produce file tables, recap summaries, or re-list artifacts unless explicitly asked.
 - **Commands Are Answers:** When asked "give me the command," give the command with one line of context max. No wrapping paragraphs.
