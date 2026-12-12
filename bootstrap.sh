@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# One-shot bootstrap for the url-truth-analyzer Firefox extension on a fresh
-# macOS machine. After this completes, the only thing left is to load the
-# extension in Firefox via about:debugging.
+# One-shot bootstrap for the url-truth-analyzer skill on a fresh macOS machine.
 #
 #   curl … | bash    # works
 #   ./bootstrap.sh   # also works
@@ -12,7 +10,6 @@ set -euo pipefail
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SKILL_SRC="$REPO_ROOT/LLM_Skills/url-truth-analyzer"
 SKILL_LINK="$HOME/.claude/skills/url-truth-analyzer"
-EXTENSION_DIR="$REPO_ROOT/LLM_Skills/truth-analyzer-extension"
 
 green()  { printf "\033[32m%s\033[0m\n" "$*"; }
 yellow() { printf "\033[33m%s\033[0m\n" "$*"; }
@@ -21,8 +18,7 @@ red()    { printf "\033[31m%s\033[0m\n" "$*"; }
 # ── 0. Platform check ──────────────────────────────────────────────────
 if [[ "$(uname -s)" != "Darwin" ]]; then
   red "This bootstrap is macOS-only (uses Homebrew)."
-  echo "    On Linux: install yt-dlp, ffmpeg, tesseract, pandoc via your package manager,"
-  echo "    then run $EXTENSION_DIR/install.sh."
+  echo "    On Linux: install yt-dlp, ffmpeg, tesseract, and pandoc via your package manager."
   exit 1
 fi
 
@@ -49,17 +45,6 @@ brew_install yt-dlp
 brew_install ffmpeg
 brew_install tesseract
 brew_install pandoc
-# node is needed only for `web-ext`, the Mozilla CLI that auto-loads the
-# Firefox extension when start.sh runs.
-brew_install node
-
-# ── 2b. web-ext (auto-launch the extension when start.sh runs) ─────────
-if ! command -v web-ext >/dev/null 2>&1; then
-  green "▶ Installing web-ext (auto-loads the extension into Firefox)…"
-  npm install --global web-ext
-else
-  echo "  ✓ web-ext already installed"
-fi
 
 # ── 3. Python tools the skill needs ────────────────────────────────────
 green "▶ Installing Python packages used by the skill…"
@@ -114,21 +99,5 @@ else
   ln -s "$SKILL_SRC" "$SKILL_LINK"
 fi
 
-# ── 7. Run the extension installer ─────────────────────────────────────
-green "▶ Setting up the backend + Python venv…"
-"$EXTENSION_DIR/install.sh"
-
-# ── 8. Done ────────────────────────────────────────────────────────────
-cat <<EOF
-
-$(green "✓ Bootstrap complete.")
-Backend running on http://localhost:5757 (logs: /tmp/truth-analyzer.log)
-
-One thing left — load the Firefox extension (one-time per Firefox profile):
-  1. Open Firefox → about:debugging
-  2. "This Firefox" → "Load Temporary Add-on…"
-  3. Pick: $EXTENSION_DIR/extension/manifest.json
-
-Then click the 🔍 toolbar icon on any page (or right-click → Analyze with
-Truth Analyzer). Channel/profile home pages auto-expand to top-10 batches.
-EOF
+# ── 7. Done ────────────────────────────────────────────────────────────
+green "✓ Bootstrap complete. url-truth-analyzer is linked at $SKILL_LINK."

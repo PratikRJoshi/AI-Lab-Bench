@@ -268,7 +268,7 @@ Runs once at the start of every `process watch-urls.md` invocation. Skipped for 
 ### Step 3: Commit housekeeping changes
 
 If any files were moved or entries archived:
-1. Stage all changes: `git add -A LLM_Skills/url-truth-analyzer/truth-analyses/ LLM_Skills/url-truth-analyzer/watch_urls_archive.md LLM_Skills/watch_urls.md`
+1. Stage all changes: `git add -A LLM_Skills/url-truth-analyzer/truth-analyses/ LLM_Skills/url-truth-analyzer/watch_urls_archive.md`
 2. Commit: `Housekeeping: archive analyses older than 30 days`
 3. Do **not** push yet — the post-processing GitHub sync will push this commit along with any new analyses.
 

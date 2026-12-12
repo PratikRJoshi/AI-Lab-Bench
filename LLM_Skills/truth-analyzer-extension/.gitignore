@@ -1,9 +1,0 @@
-.env
-truth-analyzer-env/
-__pycache__/
-*.pyc
-*.pyo
-*.log
-/tmp/
-.DS_Store
-extension/*.xpi
