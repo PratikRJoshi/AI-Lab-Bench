@@ -16,7 +16,7 @@ Given a pull request, a particular file, or a module in a GitHub repository or c
 - how it tries to do it
 - how it achieves the overall goal of the change
 
-Every walkthrough response must land these four lenses on every non-trivial block.
+Cover these four lenses in the detail for each non-trivial block. The first pass should be quick to skim.
 
 ## Inputs
 
@@ -31,53 +31,35 @@ For repositories the current working directory does not belong to, prefer `WebFe
 
 ## Depth Modes
 
-Explicit mode selection: `/code-walkthrough [mode] <target>`.
+- **Skim-first (default).** Begin with a short overview and one plain-English summary per changed block. Keep code and deeper explanations available on demand.
+- **Block-by-block.** Explain each meaningful change, including how it fits the request.
+- **Line-by-line.** Explain each non-trivial changed line when asked.
+- **Overview.** For a whole PR or module, start with one line per file. Link each filename to its corresponding PR diff when available.
 
-* `line-by-line` (default) — every non-trivial line explained.
-* `block-by-block` — logical chunks (function, if-branch, config block) explained.
-* `overview` — file-level summary only, no line-level detail.
+Respect the depth the user asks for. For more than 15 files, make the full file index scannable. Cover the most relevant files first and mark any remaining files as deferred.
 
-If the user does not specify a mode and the target is > 300 changed lines or > 15 changed files, default to `block-by-block` and say so.
+## Skim-first format
 
-## Output Format
+For a multi-block walkthrough, default to a standalone, browser-readable HTML guide with native, keyboard-accessible expandable sections. Use the requested format when the user specifies one. For a quick chat answer or a single simple change, the same structure can fit in plain text.
 
-Always in this order:
+1. Start with two short sentences about what the old flow did and why this change was needed. Assume the reader has no background in the old code.
+2. Give each changed block a short heading and one plain-English sentence about what changed. Keep those summaries visible and put the detailed material behind “Before, code, and review question,” collapsed by default.
+3. In the details, explain what the previous code did and why it existed. Show the exact changed excerpt with line numbers, then explain what the new code does, how it works, and why it serves the requirement. Include one likely reviewer question and a short answer when useful.
+4. Link each excerpt to the source file at the exact commit and highlight the line or range, such as `#L269-L274`. When the previous code is available, give it its own pinned source link. If either version cannot be verified, use the appropriate PR diff link and label it accordingly.
+5. For HTML, place a visible, keyboard-accessible **Theme** control near the title with **System**, **Light**, and **Dark** choices. Default to System so the guide follows the browser's appearance preference. Apply the selected theme to the full guide, including code blocks, links, focus rings, and line numbers. Keep the control and styles self-contained so they work when the HTML file is opened offline.
+6. Use genuine Monokai syntax highlighting in Dark and a high-contrast light syntax palette in Light. Assign colors to syntax tokens such as keywords, strings, and comments. Preserve exact code text and line numbers across themes. Verify both themes and keyboard switching before delivery.
 
-1. **Overall goal** — one paragraph. What the PR / file / module is trying to achieve. For PRs, quote the PR title + one sentence from the description; do not invent motive not present in the source.
-2. **File-by-file table of contents** (only for PRs and modules) — one line per file:
-   `path/to/file — <one-sentence purpose>`
-   Skipped files listed here with the reason (`skipped: lockfile`, `skipped: generated`, `skipped: binary`, `skipped: minified`).
-3. **Per-file walkthrough** — each file gets:
-   * A `### <filename>` header.
-   * A one-line "what this file exists for".
-   * Block-by-block explanations. Each block is a fenced code excerpt **with line numbers**, followed by four short paragraphs:
-     * **What** — literal behavior of the code.
-     * **Why** — reason from PR description, commit message, or nearby comments. If not present, mark as "inferred".
-     * **How** — mechanism (data structures, control flow, library APIs used).
-     * **Goal alignment** — how this block advances the overall goal from section 1.
-4. **Cross-cutting notes** — patterns, invariants, gotchas spanning multiple files.
-5. **Open questions / follow-ups** — anything the walkthrough surfaced that the reader should verify with the author.
-
-### HTML themes
-
-For multi-block walkthroughs, use a standalone HTML guide unless the user requests another format. Keep the section order above.
-
-- For HTML, place a visible, keyboard-accessible **Theme** control near the title with **System**, **Light**, and **Dark** choices. Default to System so the guide follows the browser's appearance preference. Apply the selected theme to the full guide, including code blocks, links, focus rings, and line numbers. Keep the control and styles self-contained so they work when the HTML file is opened offline.
-- Use genuine Monokai syntax highlighting in Dark and a high-contrast light syntax palette in Light. Assign colors to syntax tokens such as keywords, strings, and comments. Preserve exact code text and line numbers across themes. Verify both themes and keyboard switching before delivery.
-
-### Large-PR handling
-
-If the PR has > 15 changed files: default to top-N-by-significance (`N = 10`). Rank by (a) non-generated + non-lockfile, (b) domain code over config, (c) net line-count churn. List the deferred files under the TOC with `[deferred — request with /code-walkthrough <file>]`. Continue with `/code-walkthrough continue` to walk the next batch.
+For an explicitly requested deep dive, expand the relevant detail in the chosen format. Keep the same beginner context, exact excerpts, and source links.
 
 ## Rules
 
-* **Quote-before-explain.** Always paste the fenced excerpt with line numbers first, then the four-lens paragraphs. No paraphrase-only explanations.
+* **Exact excerpts.** Include the original changed code and line numbers in detailed explanations. The visible summary can stay in plain English.
 * **No fabricated intent.** If the "why" is not in the code, commit message, PR description, or a nearby comment, prefix it with `Inferred:`.
 * **No silent skips.** Every file the walkthrough does not cover is listed in the TOC with an explicit reason.
 * **PR walkthroughs use the diff.** Give context lines only when the reader needs them to understand a change. Do not walk unchanged files unless the user asks.
 * **Cite external types / library APIs** by canonical docs URL when the API's behavior matters (e.g. Spring `@ServiceActivator`, React `useEffect`).
 * **Generated / binary / minified / lockfile handling.** Name the file. Add `skipped: <reason>`. Do not attempt line-by-line.
-* **Language-agnostic.** The four-lens pattern applies across Python, Java, TypeScript, Go, Rust, Terraform, YAML. The example below is Python for brevity; the shape is the same.
+* **Language-agnostic.** Use this format for code, configuration, tests, and other meaningful changes.
 
 ## Non-Goals
 
@@ -101,28 +83,6 @@ Example: if the repo's `CLAUDE.md` forbids reading generated / vendored files, r
 
 ## Example
 
-**Target:** the following 12-line function.
+**Visible summary:** Checkout previously picked the payment provider after choosing an API key. It now picks the provider first so the key matches the destination.
 
-````python
-# src/lib/rate_limit.py
- 12  def allow(bucket: str, cost: int = 1) -> bool:
- 13      now = time.monotonic()
- 14      state = _buckets.setdefault(bucket, {"tokens": MAX, "ts": now})
- 15      elapsed = now - state["ts"]
- 16      state["tokens"] = min(MAX, state["tokens"] + elapsed * REFILL_PER_SEC)
- 17      state["ts"] = now
- 18      if state["tokens"] < cost:
- 19          return False
- 20      state["tokens"] -= cost
- 21      return True
-````
-
-**What.** Token-bucket admission check for a named `bucket`. Returns `True` when the caller has enough tokens for `cost`, `False` otherwise. Mutates in-place.
-
-**Why.** PR description: "Add per-tenant rate limiting to the ingestion endpoint." The choice of token bucket over fixed-window is stated in the design doc linked in the PR.
-
-**How.** Lazy state init on first hit (line 14). Refill formula on lines 15–16: elapsed seconds × per-second refill rate, capped at `MAX`. Check-then-decrement on lines 18–20 avoids allowing a request that would overdraw the bucket.
-
-**Goal alignment.** This is the core admission primitive the PR's overall goal depends on. The endpoint decorator higher up calls `allow(tenant_id)` before doing any work.
-
-The same shape applies to a Java `@RestController` handler or a TS React hook — quote the excerpt, then What / Why / How / Goal alignment.
+**Expandable detail:** Explain why the previous key lookup belonged in checkout. Show the changed lines and links to both versions. Answer a likely question such as “Can a retry switch to a key for a different provider?” using the verified retry behavior.
