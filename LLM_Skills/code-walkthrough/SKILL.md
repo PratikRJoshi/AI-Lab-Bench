@@ -58,6 +58,13 @@ Always in this order:
 4. **Cross-cutting notes** — patterns, invariants, gotchas spanning multiple files.
 5. **Open questions / follow-ups** — anything the walkthrough surfaced that the reader should verify with the author.
 
+### HTML themes
+
+For multi-block walkthroughs, use a standalone HTML guide unless the user requests another format. Keep the section order above.
+
+- For HTML, place a visible, keyboard-accessible **Theme** control near the title with **System**, **Light**, and **Dark** choices. Default to System so the guide follows the browser's appearance preference. Apply the selected theme to the full guide, including code blocks, links, focus rings, and line numbers. Keep the control and styles self-contained so they work when the HTML file is opened offline.
+- Use genuine Monokai syntax highlighting in Dark and a high-contrast light syntax palette in Light. Assign colors to syntax tokens such as keywords, strings, and comments. Preserve exact code text and line numbers across themes. Verify both themes and keyboard switching before delivery.
+
 ### Large-PR handling
 
 If the PR has > 15 changed files: default to top-N-by-significance (`N = 10`). Rank by (a) non-generated + non-lockfile, (b) domain code over config, (c) net line-count churn. List the deferred files under the TOC with `[deferred — request with /code-walkthrough <file>]`. Continue with `/code-walkthrough continue` to walk the next batch.
